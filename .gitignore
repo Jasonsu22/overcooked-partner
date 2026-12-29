@@ -1,0 +1,17 @@
+target/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+# never commit: game files, recordings, voices, accounts
+*.app/
+*.wav
+*.mov
+*.mp4
+*.jsonl
+*.log
+memory*.json
+config.json
+.env
+stills/
+video/video

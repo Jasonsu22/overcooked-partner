@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Who is doing what in the kitchen</title>
+<style>
+:root{color-scheme:light;--bg:#f4f5f3;--card:#fff;--ink:#191919;--ink2:#5e625d;--line:#d9dcd6;--quiet:#eceeea;--rules:#257de0;--model:#f47230;--you:#00b894;--late:#a3a8a0;--cloud:#eef3fb;--cloudline:#b9cdea;--hot:#191919;--bad:#c42b2c}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111210;--card:#191a18;--ink:#efefec;--ink2:#a0a49c;--line:#343732;--quiet:#242622;--rules:#338ced;--model:#e76624;--you:#00a888;--late:#6d726a;--cloud:#17202c;--cloudline:#33496a;--hot:#efefec;--bad:#f08a8a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,"PingFang SC",system-ui,sans-serif}
+main{max-width:1280px;margin:0 auto;padding:20px 20px 60px}header{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline;margin-bottom:14px}h1{font-size:21px;margin:0;font-weight:650}h2{font-size:15px;margin:0 0 10px;font-weight:650}
+#live{color:var(--ink2)}#live b{color:var(--ink);font-variant-numeric:tabular-nums}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;margin:14px 0}@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+#flow{overflow-x:auto}svg{display:block;width:100%;min-width:640px;height:auto}svg text{fill:var(--ink);font-size:14px}svg .s{fill:var(--ink2);font-size:12.5px}svg .m{font-size:12.5px}
+.node rect{fill:var(--card);stroke:var(--line);stroke-width:1.5}.node .name{font-weight:650;font-size:16px}.edge path{fill:none;stroke:var(--line);stroke-width:2}.edge .lab{fill:var(--ink2);font-size:12.5px}
+.edge.on path{stroke:var(--hot);stroke-width:3}.node.on rect{stroke:var(--hot);stroke-width:2.5}.edge path,.node rect{transition:stroke .5s}@media(prefers-reduced-motion:reduce){.edge path,.node rect{transition:none}}
+ol.moves{list-style:none;margin:0;padding:0}ol.moves li{display:flex;gap:10px;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:6px}ol.moves li.sel{background:var(--quiet);font-weight:600}.tag{font-size:12.5px;font-weight:500;color:var(--ink2);white-space:nowrap}.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+#why{color:var(--ink2);margin:10px 0 0}
+.bar{display:flex;gap:2px;height:20px;margin:4px 0 12px}.bar i{display:block;border-radius:3px;min-width:3px}table{width:100%;border-collapse:collapse}td{padding:5px 8px 5px 0;vertical-align:top}.share td{border-bottom:1px solid var(--line)}.share td:nth-child(2),.share td:nth-child(3){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.facts{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:14px}.facts b{display:block;font-size:19px;font-weight:650}.facts span{color:var(--ink2);font-size:13px}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}button{font:inherit;font-size:14px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:7px;padding:5px 11px;cursor:pointer}button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}button:focus-visible{outline:2px solid var(--rules);outline-offset:2px}
+#log{max-height:460px;overflow:auto}#log td{border-top:1px solid var(--line);font-size:14px}#log td:first-child,#log td:nth-child(4){color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}#log td:nth-child(2){white-space:nowrap;padding-right:18px}#log td:nth-child(3){width:100%;overflow-wrap:anywhere}.bad{color:var(--bad)}.none{color:var(--ink2)}
+</style></head><body><main>
+<header><h1>Who is doing what in the kitchen</h1><div id="live" role="status">Connecting…</div></header>
+<section id="flow" aria-label="How messages travel between the parts"></section>
+<div class="two"><section><h2>His latest decision</h2><ol class="moves" id="moves"></ol><p id="why">No decision yet.</p><h2 style="margin-top:22px">The plan for both of you</h2><table class="share" id="plan"><tr><td class="none">No shared plan yet.</td></tr></table><h2 style="margin-top:22px">What 小智 is told to say</h2><p id="talk" style="margin:0">Nothing yet.</p></section>
+<section><h2>Who decided his moves</h2><div class="bar" id="bar" aria-hidden="true"></div><table class="share" id="share"></table><div class="facts" id="facts"></div></section></div>
+<section><h2>Every message, newest first</h2><div class="pick" id="pick" role="group" aria-label="Show"></div><div id="log"><table><tbody id="rows"></tbody></table></div></section>
+</main><script>
+const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])),cut=(s,n)=>{s=String(s??"");return s.length>n?s.slice(0,n-1)+"…":s};
+const N={player:["You","speak, play chef 1",10,60],xiaozhi:["小智","listens and talks",260,60],link:["Chef program","orders in, news out",510,60],game:["Overcooked 2","read by the mod",760,60],
+ model:["Qwen","picks one move",260,300],rules:["Rules","list possible moves",510,300],hands:["Hands","carry it out",760,300]},W=164,H=66;
+// edge: path, label position, what travels there
+const E={"player>xiaozhi":["M174 80H256",210,71,"your voice"],"xiaozhi>player":["M260 108H178",217,125,"his voice"],"player>link":["M92 60C92 10 592 10 592 56",342,14,"your words, straight to the chef"],
+ "xiaozhi>link":["M424 80H506",465,71,"orders"],"link>xiaozhi":["M510 108H428",467,125,"news"],"game>link":["M760 93H678",719,84,"kitchen"],
+ "link>rules":["M570 126V296",562,220,"jobs you gave him","end"],"link>hands":["M660 126L780 296",735,212,"orders go first","start"],
+ "rules>model":["M510 320H428",467,311,"moves"],"model>rules":["M424 348H506",465,365,"its pick"],"rules>hands":["M674 333H756",715,324,"next move"],"hands>game":["M850 300V130",858,180,"buttons","start"]};
+const mk='<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker></defs>';
+$("flow").innerHTML=`<svg viewBox="0 0 934 416" role="img" aria-label="You talk to Xiaozhi, who passes orders to the chef program. Rules list moves, Qwen picks one, and the hands carry it out in the game.">${mk}
+<rect x="246" y="34" width="192" height="106" rx="10" fill="var(--cloud)" stroke="var(--cloudline)"/><text class="s" x="250" y="156">online: xiaozhi.me</text><text class="s" x="10" y="408">Everything outside the blue box runs on this Mac.</text>
+${Object.entries(E).map(([k,[p,x,y,t,an]])=>`<g class="edge" id="e-${k.replace(">","-")}"><path d="${p}" marker-end="url(#a)"/><text class="lab" x="${x}" y="${y}" text-anchor="${an||"middle"}">${t}</text></g>`).join("")}
+${Object.entries(N).map(([k,[n,d,x,y]])=>`<g class="node" id="n-${k}"><rect x="${x}" y="${y}" width="${W}" height="${H}" rx="8"/><text class="name" x="${x+14}" y="${y+27}">${n}</text><text class="s" x="${x+14}" y="${y+48}">${d}</text></g>`).join("")}
+${Object.entries(N).map(([k,[,,x,y]])=>`<text class="m" id="m-${k}" x="${x}" y="${k=="game"?y-10:y+H+(k=="xiaozhi"?48:20)}"></text>`).join("")}</svg>`;
+const by={model:["Qwen's pick","var(--model)"],rules:["Rules, no choice needed","var(--rules)"],late:["Qwen too late, so the rules","var(--late)"],order:["Your orders","var(--you)"]};
+const groups={all:["Everything",()=>1],talk:["Talk",r=>["said","speaks","wake","news","turn"].includes(r.kind)],orders:["Your orders",r=>(["player","xiaozhi"].includes(r.from)&&r.to=="link")||r.kind.startsWith("order")||r.kind=="dropped"],think:["Decisions",r=>["moves","pick","move","plan"].includes(r.kind)],act:["Actions",r=>["done","failed","event"].includes(r.kind)]};
+let rows=[],show="all",dirty=false;const off={};
+$("pick").innerHTML=Object.entries(groups).map(([k,[n]])=>`<button data-k="${k}" aria-pressed="${k==show}">${n}</button>`).join("");
+$("pick").onclick=e=>{const k=e.target.dataset?.k;if(!k)return;show=k;for(const b of $("pick").children)b.setAttribute("aria-pressed",b.dataset.k==k);draw()};
+const nm=k=>N[k]?.[0]??k,ms=v=>v==null?"":v<1000?v+" ms":(v/1000).toFixed(1)+" s";
+function say(r){const m=r.more||{};switch(r.kind){
+ case"heard":return m.ok?`“${r.text}” → ${m.did}`:`“${r.text}” → ${m.why||"not an order, left to 小智"}`;
+ case"wake":return `小智 speaks up by himself: ${r.text}`;case"tool":return `asks: ${r.text}`;case"news":return `news for 小智: ${r.text}`;
+ case"plan":return `plan for both (${r.more.state}): ${r.text}`;case"turn":return `小智 should: ${r.text}`;
+ case"moves":return "possible: "+(m.moves||[]).join(" · ");case"pick":return `picks: ${r.text}`+(m.by=="overruled"?" (tried just before, so the rules decide)":"");
+ case"move":return `${r.text}`+(m.why?` (${m.why})`:m.by=="late"?" (Qwen was too late)":"");case"done":return `done: ${r.text}`;case"order":return `order starts: ${r.text}`;case"order_done":return `order done: ${r.text}`;case"order_failed":return `could not: ${r.text}`;
+ case"said":case"speaks":return `“${r.text}”`;case"event":return r.text;default:return `${r.kind}${r.text?" "+r.text:""}`+(m.did?` → ${m.did}`:m.why?` → ${m.why}`:"")}}
+function light(id){const g=$(id);if(!g)return;g.classList.add("on");clearTimeout(off[id]);off[id]=setTimeout(()=>g.classList.remove("on"),900)}
+function add(list,quiet){for(const r of list){if(r.log=="voice"&&r.kind=="tool"&&r.text!="status"&&r.text!="memory")continue;rows.push(r);if(quiet)continue;
+  const f=r.from,t=r.to;light(`e-${f}-${t}`);light("n-"+f);light("n-"+t);const at=$("m-"+(r.kind=="heard"?"link":f));if(at&&r.kind!="moves")at.textContent=cut(say(r),["game","hands"].includes(f)?25:36);if(r.kind=="heard")at.textContent=cut(say(r),36);
+  if(["strategy","correct"].includes(r.kind))light("e-link-rules")}
+ if(rows.length>4000)rows=rows.slice(-3000);dirty=true}
+function draw(){dirty=false;const f=groups[show][1],v=[];for(let i=rows.length-1;i>=0&&v.length<250;i--)if(f(rows[i]))v.push(rows[i]);
+ $("rows").innerHTML=v.map(r=>`<tr><td>${new Date(r.t).toLocaleTimeString([],{hour12:false})}</td><td>${nm(r.from)} → ${nm(r.to)}</td><td class="${["failed","order_failed"].includes(r.kind)?"bad":""}">${esc(say(r))}</td><td>${ms(r.more?.ms??r.more?.waited)}</td></tr>`).join("")||`<tr><td class="none">Nothing yet. Start a round with together.sh and messages appear here.</td></tr>`;
+ const mv=rows.filter(r=>r.kind=="move"),last=mv.at(-1);if(last){const m=last.more||{},L=m.moves||[last.text];
+  $("moves").innerHTML=L.map((x,i)=>{const s=x==last.text&&(m.moves?i==m.pick:1),t=[];if(m.moves&&i==0)t.push("the rules' favourite");if(m.moves&&m.wish===i)t.push("Qwen's pick");return `<li class="${s?"sel":""}"><span>${esc(x)}</span><span class="tag">${t.join(", ")}</span></li>`}).join("");
+  $("why").textContent=m.by=="model"?(m.ahead?"Qwen had already chosen this while he was still on the previous move.":`Qwen chose in ${ms(m.ms)}.`):m.by=="late"?`Qwen did not answer within ${ms(m.ms)}, so the rules decided.`:m.by=="overruled"?"Qwen asked for the same thing seconds ago and it led nowhere, so the rules decided.":`The rules decided without asking Qwen: ${m.why||"only one sensible move"}.`}
+ else{$("moves").innerHTML="";$("why").textContent="No decision yet."}
+ const PLAN={ask:"Asks you for help",thanks:"Thanks you",takeover:"Does it himself",cheer:"Cheers",comfort:"Comforts",result:"Talks about the result",start:"Splits the work",urgent:"Warns you",talk:"Small talk",doing:"Says what he is doing",goal:"Sets a goal",choice:"Asks which order first",idle:"Between rounds"},tk=rows.filter(r=>r.kind=="turn").at(-1);if(tk)$("talk").innerHTML=`<b>${PLAN[tk.more.plan]||esc(tk.more.plan)}.</b> <span class="none">${esc(tk.text)}</span>`;
+ const pl=rows.filter(r=>r.kind=="plan").at(-1);if(pl){const m=pl.more,st={new:"not asked yet",done:"done, thank you","nobody did it":"the chef does it himself"}[m.state]||m.state,asked=m.state=="new"&&rows.some(r=>r.kind=="turn"&&r.more.plan=="ask"&&r.t>pl.t);
+  $("plan").innerHTML=[["You",m.you,asked?"asked, waiting for you":st],["Chef",m.chef,"meanwhile"],...(m.then?[["Chef",m.then,"when yours is done"]]:[])].map(r=>`<tr>${r.map((c,i)=>`<td${i==2?' class="none"':""}>${esc(c)}</td>`).join("")}</tr>`).join("")}
+ const c={model:0,rules:0,late:0,order:rows.filter(r=>r.kind=="order").length};for(const r of mv){const b=r.more?.by;c[b=="overruled"?"rules":b in c?b:"rules"]++}const sum=Object.values(c).reduce((a,b)=>a+b,0);
+ $("bar").innerHTML=sum?Object.keys(by).filter(k=>c[k]).map(k=>`<i title="${by[k][0]}: ${c[k]}" style="flex:${c[k]};background:${by[k][1]}"></i>`).join(""):"";
+ $("share").innerHTML=Object.keys(by).map(k=>`<tr><td><span class="dot" style="background:${by[k][1]}"></span>${by[k][0]}</td><td>${c[k]}</td><td>${sum?Math.round(100*c[k]/sum)+"%":""}</td></tr>`).join("");
+ const med=a=>a.length?a.sort((x,y)=>x-y)[a.length>>1]:null,q=med(rows.filter(r=>r.kind=="pick").map(r=>r.more.ms)),w=med(rows.filter(r=>r.kind=="order").map(r=>r.more.waited)),sp=rows.filter(r=>r.kind=="wake").length;
+ $("facts").innerHTML=[[q==null?"–":ms(q),"usual wait for Qwen"],[w==null?"–":ms(w),"until your order starts"],[(()=>{const a=mv.filter(r=>r.more?.by=="model"||r.more?.by=="overruled");return a.length?Math.round(100*a.filter(r=>r.more.ahead).length/a.length)+"%":"–"})(),"of Qwen's picks were ready in advance"],[sp,"times 小智 spoke up by himself"]].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join("")}
+setInterval(()=>{if(dirty)draw()},250);draw();
+let begun=false;const es=new EventSource("/events");
+es.addEventListener("fresh",()=>{rows=rows.filter(r=>r.log=="voice"&&r.t>Date.now()-6e4);dirty=true});
+es.addEventListener("rows",e=>{const l=JSON.parse(e.data);add(l,!begun);begun=true});
+es.addEventListener("state",e=>{const s=JSON.parse(e.data),L=$("live");if(!s)L.textContent="The chef is not running. What you see is from the last session.";else if(!s.in_round)L.textContent="The chef is ready, between rounds.";else L.innerHTML=`Round running: <b>${s.score}</b> points after <b>${s.seconds_played}</b> s${s.duty?`, job you gave him: <b>${esc(s.duty)}</b>`:""}${s.paused?", <b>stopped</b>":""}`});
+es.onopen=()=>{rows=[];begun=false};es.onerror=()=>{$("live").textContent="The dashboard server stopped. Start it again with dash/serve.py."};
+</script></body></html>

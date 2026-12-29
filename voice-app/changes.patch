@@ -1,0 +1,178 @@
+diff --git a/src/audio_codecs/audio_codec.py b/src/audio_codecs/audio_codec.py
+index 77162d6..7a53c8c 100644
+--- a/src/audio_codecs/audio_codec.py
++++ b/src/audio_codecs/audio_codec.py
+@@ -69,6 +69,7 @@ class AudioCodec:
+ 
+         # 监听器（线程安全）
+         self._encoded_callback: Callable | None = None
++        self._boost = None
+         self._encode_gate: Callable[[], bool] | None = None
+         self._audio_listeners: list[AudioListener] = []
+         self._listeners_lock = threading.Lock()
+@@ -155,6 +156,18 @@ class AudioCodec:
+             if self._aec is not None and self._aec.active:
+                 audio_converted = self._aec.process_near(audio_converted)
+ 
++            # 1.6 local change: raise quiet speech, and note the level every 5 s
++            if self._boost is None:
++                import sounddevice as _sd
++
++                from src.audio_processing.voice_boost import VoiceBoost
++
++                self._boost = VoiceBoost("Speakers" not in str(_sd.query_devices(kind="output")["name"]))
++            audio_converted = self._boost(audio_converted)
++            self._boost.n += 1
++            if self._boost.n % max(1, int(80000 / max(1, len(audio_converted)))) == 0:
++                logger.info(f"microphone: {self._boost.report()}")
++
+             # 2. Opus 编码（float32 输入）
+             if self._encoded_callback and (
+                 self._encode_gate is None or self._encode_gate()
+diff --git a/src/bootstrap/plugin_wiring.py b/src/bootstrap/plugin_wiring.py
+index c378a3d..6e21999 100644
+--- a/src/bootstrap/plugin_wiring.py
++++ b/src/bootstrap/plugin_wiring.py
+@@ -72,6 +72,7 @@ async def setup_plugins(
+     cmd: PluginCommands,
+ ) -> None:
+     try:
++        from src.plugins.answer_guard import AnswerGuardPlugin
+         from src.plugins.audio import AudioPlugin
+         from src.plugins.mcp import McpPlugin
+         from src.plugins.shortcuts import ShortcutsPlugin
+@@ -98,6 +99,7 @@ async def setup_plugins(
+                 runtime_tool_names=runtime_tool_names,
+             ),
+             ShortcutsPlugin(),
++            AnswerGuardPlugin(),
+         )
+         await container.plugins.setup_all(ctx, cmd)
+         container.session.set_audio(audio.codec if not audio.failed else None)
+diff --git a/src/mcp/mcp_server.py b/src/mcp/mcp_server.py
+index 2245fbb..9cf9ccb 100644
+--- a/src/mcp/mcp_server.py
++++ b/src/mcp/mcp_server.py
+@@ -251,6 +251,10 @@ class McpServer:
+         register_volume_tools(common_tools.append, volume_controller)
+         register_app_tools(common_tools.append)
+         register_weather_tools(common_tools.append)
++        from src.mcp.tools import kitchen  # local addition: the Overcooked chef
++
++        if kitchen.enabled():
++            kitchen.register_kitchen_tools(common_tools.append)
+ 
+         preserved = [
+             tool for tool in self.tools
+diff --git a/src/plugins/ui_presenter.py b/src/plugins/ui_presenter.py
+index 2e0aa62..0c00a6b 100644
+--- a/src/plugins/ui_presenter.py
++++ b/src/plugins/ui_presenter.py
+@@ -126,8 +126,26 @@ class UiPresenter:
+             return
+         msg_type = message.get("type")
+         if msg_type in ("tts", "stt"):
+-            if text := message.get("text"):
++            from src.mcp.tools import kitchen
++
++            text = message.get("text")
++            if text and not (msg_type == "stt" and kitchen.is_own_start(text)):  # he started himself: the player said nothing
+                 self.set_chat_text(text)
++                if not text.startswith("% ") and (msg_type == "stt" or message.get("state") == "sentence_start"):
++                    if msg_type == "stt":
++                        kitchen.trace.send("player", "xiaozhi", "said", text)
++                    else:
++                        kitchen.trace.send("xiaozhi", "player", "speaks", text)
++                add = getattr(self._vp, "add_chat_line", None)
++                if add and not text.startswith("% ") and (msg_type == "stt" or message.get("state") == "sentence_start"):
++                    add("you" if msg_type == "stt" else "ai", text)
++                if msg_type == "stt":
++                    if kitchen.enabled():
++                        kitchen.pass_on_words(text, add and (lambda s: add("note", s)))
++        elif msg_type == "alert":
++            add = getattr(self._vp, "add_chat_line", None)
++            if add and message.get("message"):
++                add("note", message["message"])
+         elif msg_type == "llm":
+             if emotion := message.get("emotion"):
+                 self.set_emotion(emotion)
+diff --git a/src/ui/tui/app.py b/src/ui/tui/app.py
+index 1d30299..9d98758 100644
+--- a/src/ui/tui/app.py
++++ b/src/ui/tui/app.py
+@@ -109,7 +109,7 @@ class XiaozhiTuiApp(App[None]):
+             )
+             yield Static(t("tui.chat_line", text="—"), id="chat-line")
+             yield Static(t("tui.media_line", text="—"), id="media-line")
+-        yield RichLog(id="log-panel", highlight=True, markup=True, max_lines=500)
++        yield RichLog(id="log-panel", highlight=False, markup=True, wrap=True, max_lines=500)
+         with Horizontal(id="input-row"):
+             yield Input(
+                 placeholder=t("tui.input_placeholder"),
+@@ -292,7 +292,7 @@ class XiaozhiTuiApp(App[None]):
+                 "%(asctime)s %(levelname)s %(name)s: %(message)s", "%H:%M:%S"
+             )
+         )
+-        handler.setLevel(logging.INFO)
++        handler.setLevel(logging.ERROR)  # local change: the panel shows the conversation; all logs are in logs/app.log
+         # Leave host handlers attached. Temporarily silence only our console sinks,
+         # including those owned by an asynchronous queue listener.
+         class MuteConsole(logging.Filter):
+diff --git a/src/ui/tui/manager.py b/src/ui/tui/manager.py
+index 8ad9297..b129ea8 100644
+--- a/src/ui/tui/manager.py
++++ b/src/ui/tui/manager.py
+@@ -64,6 +64,11 @@ class TuiViewManager:
+             raise
+ 
+         logger.info("TuiViewManager: 启动 TUI 界面...")
++        import asyncio as _aio
++        import os as _os
++
++        if _os.environ.get("XIAOZHI_TALK") == "1":
++            self._talk_task = _aio.create_task(self._talk_at_start())
+         self._running = True
+         self._loop = asyncio.get_running_loop()
+ 
+@@ -123,8 +128,8 @@ class TuiViewManager:
+     def _handle_command(self, cmd: str):
+         """处理用户命令."""
+         cmd_lower = cmd.lower().strip()
+-        if cmd_lower == "r":
+-            self._safe_emit(Events.UI_MANUAL_TOGGLE)
++        if cmd_lower == "r":  # local change: hands-free conversation; press r again to end it
++            self._safe_emit(Events.UI_AUTO_START)
+         elif cmd_lower == "x":
+             self._safe_emit(Events.UI_ABORT_REQUEST)
+         elif cmd_lower == "q":
+@@ -143,6 +148,14 @@ class TuiViewManager:
+                 exit_on_error=False,
+             )
+ 
++    async def _talk_at_start(self):
++        """Local change: with XIAOZHI_TALK=1 the microphone is on as soon as the app is ready."""
++        import asyncio
++
++        await asyncio.sleep(2.5)
++        self.add_chat_line("note", "Microphone on, just talk. Press r to stop; r or 你好小智 starts again.")
++        self._safe_emit(Events.UI_AUTO_START)
++
+     def _safe_emit(self, event: str, data=None):
+         safe_emit(
+             self._event_bus,
+@@ -185,6 +198,15 @@ class TuiViewManager:
+         self._chat_text = text
+         self._set_app_attr("chat_text", text)
+ 
++    def add_chat_line(self, who: str, text: str):
++        """Local change: keep the whole conversation in the big panel."""
++        from rich.markup import escape
++
++        label = {"you": "[bold green]You:    [/]", "ai": "[bold cyan]XiaoZhi:[/]"}.get(who, "[yellow]Note:   [/]")
++        app = self._app
++        if app is not None:
++            app.call_later(app.write_log, f"{label} {escape(text)}")
++
+     def set_media_line(self, text: str):
+         self._media_line = text
+         self._set_app_attr("media_line", text)
