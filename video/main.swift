@@ -12,8 +12,12 @@ let kitchen = Kitchen(round)
 let gpu = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil); gpu.scene = kitchen.scene; gpu.pointOfView = kitchen.camera
 
 // ---- timeline
-let title = 0.0..<5.5, clip = 5.0..<20.6, system = 20.1..<58.6, replay = 58.1..<78.9, end = 78.4..<84.4
+func spoken(_ k: String) -> Double { (try? AVAudioFile(forReading: here.appendingPathComponent("voice/ryan/\(k).wav"))).map { Double($0.length) / $0.fileFormat.sampleRate } ?? 5.5 }
+let lengths = (1...6).map { max(5.5, spoken("s\($0)") + 0.75) }, starts = lengths.indices.map { lengths[..<$0].reduce(0, +) }, stepsLong = lengths.reduce(0, +)
+let title = 0.0..<max(5.5, spoken("title") + 0.9), clip = (title.upperBound - 0.5)..<(title.upperBound + 15.1), system = (clip.upperBound - 0.5)..<(clip.upperBound + 0.7 + stepsLong), replay = (system.upperBound - 0.5)..<(system.upperBound + 20.3), end = (replay.upperBound - 0.5)..<(replay.upperBound + spoken("end") + 1.6)
 let total = end.upperBound, clipFrom = 58.4
+/// When each line of the narration starts.
+let voice: [(String, Double)] = [("title", 0.4)] + (0..<6).map { ("s\($0 + 1)", system.lowerBound + 0.95 + starts[$0]) } + [("replay", replay.lowerBound + 1.0), ("end", end.lowerBound + 0.7)]
 func ease(_ x: Double) -> Double { let u = max(0, min(1, x)); return u * u * (3 - 2 * u) }
 func out(_ x: Double) -> Double { 1 - pow(1 - max(0, min(1, x)), 3) }
 func mix(_ a: Double, _ b: Double, _ u: Double) -> Double { a + (b - a) * u }
@@ -36,17 +40,21 @@ func rect(_ r: CGRect, _ radius: Double, fill: NSColor? = nil, stroke: NSColor? 
 func dot(_ x: Double, _ y: Double, _ r: Double, _ c: NSColor) { c.setFill(); NSBezierPath(ovalIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)).fill() }
 func wash(_ y0: Double, _ y1: Double, _ a0: Double, _ a1: Double) { NSGradient(starting: C.deep.withAlphaComponent(a0), ending: C.deep.withAlphaComponent(a1))!.draw(from: CGPoint(x: 0, y: y0), to: CGPoint(x: 0, y: y1), options: []) }
 func scene3D(_ w: Double = W, _ h: Double = H) -> NSImage { gpu.snapshot(atTime: 0, with: CGSize(width: w, height: h), antialiasingMode: .multisampling4X) }
+/// Blender's frame of this moment if there is one, else our own.
+let frames = ProcessInfo.processInfo.environment["FRAMES"].map { URL(fileURLWithPath: $0) }
+func picture(_ part: String, _ t: Double) -> NSImage { if let f = frames, let i = NSImage(contentsOf: f.appendingPathComponent(String(format: "%@/%04d.jpg", part, Int((t * FPS).rounded())))) { return i }; return scene3D() }
 func place(_ i: NSImage, _ r: CGRect) { i.draw(in: r, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high.rawValue]) }
 func project(_ p: SCNVector3) -> CGPoint { // same camera as the picture, without asking the renderer
     let c = kitchen.camera.convertPosition(p, from: nil); let f = 1 / tan(Double(kitchen.camera.camera!.fieldOfView) * .pi / 360); return CGPoint(x: W / 2 + Double(c.x) / -Double(c.z) * f * H / 2, y: H / 2 - Double(c.y) / -Double(c.z) * f * H / 2)
 }
 
 // ---- 1: title
+func viewTitle(_ t: Double) -> Double { let u = ease(t / 6.2); kitchen.look(from: SCNVector3(mix(6.5, 9.0, u), mix(8.5, 10.5, u), mix(10.5, 11.5, u)), to: SCNVector3(mix(9.4, 9.0, u), 0.6, -5.2), fov: 36); return t + 0.3 }
 func drawTitle(_ t: Double) {
-    kitchen.pose(t + 0.3); let u = ease(t / 5.5); kitchen.look(from: SCNVector3(mix(6.5, 9.0, u), mix(8.5, 10.5, u), mix(10.5, 11.5, u)), to: SCNVector3(mix(9.4, 9.0, u), 0.6, -5.2), fov: 36); place(scene3D(), CGRect(x: 0, y: 0, width: W, height: H))
+    kitchen.pose(viewTitle(t)); place(picture("title", t), CGRect(x: 0, y: 0, width: W, height: H))
     NSGradient(colors: [C.deep.withAlphaComponent(0.94), C.deep.withAlphaComponent(0.72), C.deep.withAlphaComponent(0)], atLocations: [0, 0.38, 0.72], colorSpace: .sRGB)!.draw(in: CGRect(x: 0, y: 0, width: W, height: H), angle: 0)
     let a = out((t - 0.3) / 0.8), b = out((t - 0.8) / 0.8)
-    text("A kitchen partner\nyou can talk to", 120, 300 + 30 * (1 - a), 104, C.rice, .heavy, alpha: a)
+    text("A kitchen partner\nyou can talk to", 110, 300 + 30 * (1 - a), 104, C.rice, .heavy, alpha: a)
     text("How he sees, decides, cooks and answers\nin Overcooked! 2", 124, 628 + 24 * (1 - b), 40, C.gold, .semibold, alpha: b)
 }
 // ---- 2: the real game
@@ -74,7 +82,6 @@ let steps = [Step(head: "The game itself tells him what is going on", body: "A s
              Step(head: "He walks there and presses the button", body: "Then he looks at the kitchen again. Nothing is planned far ahead, so he can react to whatever you do.", on: ["hand", "game"]),
              Step(head: "Your words take two paths at once", body: "Straight to the chef, who starts about 0.4 seconds after understanding you. And to 小智, who answers out loud.", on: ["you", "zhi", "rules"]),
              Step(head: "小智 talks as if he were the one cooking", body: "He is told what the chef is doing, so he can cheer, warn you, joke, and ask you for a hand.", on: ["zhi", "rules", "you"])]
-let each = 6.25
 struct Wire { let a: CGPoint, b: CGPoint, c1: CGPoint, c2: CGPoint
     func at(_ u: Double) -> CGPoint { let v = 1 - u; func f(_ p: CGFloat, _ q: CGFloat, _ r: CGFloat, _ s: CGFloat) -> Double { v * v * v * p + 3 * v * v * u * q + 3 * v * u * u * r + u * u * u * s }; return CGPoint(x: f(a.x, c1.x, c2.x, b.x), y: f(a.y, c1.y, c2.y, b.y)) }
     func draw(_ c: NSColor, _ w: Double) { let p = NSBezierPath(); p.move(to: a); p.curve(to: b, controlPoint1: c1, controlPoint2: c2); p.lineWidth = w; p.lineCapStyle = .round; c.setStroke(); p.stroke() } }
@@ -86,7 +93,7 @@ let traffic: [[(String, NSColor)]] = [[("state", C.leaf)], [("state", C.leaf)], 
 let options = [("Serve the finished sushi", 100), ("Put rice on the stove", 77), ("Chop the next fish", 74), ("Get a clean plate", 55)]
 func drawSystem(_ t: Double) {
     C.ink.setFill(); CGRect(x: 0, y: 0, width: W, height: H).fill()
-    let i = min(steps.count - 1, max(0, Int((t - 0.8) / each))), s = max(0, t - 0.8 - Double(i) * each), intro = out((t - 0.1) / 0.9), step = steps[i]
+    let i = starts.lastIndex { $0 <= t - 0.8 } ?? 0, s = max(0, t - 0.8 - starts[i]), each = lengths[i], intro = out((t - 0.1) / 0.9), step = steps[i]
     let mac = CGRect(x: 50, y: 392, width: 1820, height: 460); rect(mac, 34, fill: rgb(0x143945, intro), stroke: rgb(0x2B5A68, intro), line: 2); text("On the Mac", 84, 404 - 2, 24, C.mist, .semibold, alpha: intro)
     // wires, then what travels on them
     for (n, w) in wires { let on = traffic[i].contains { $0.0 == n }; w.draw((on ? traffic[i].first { $0.0 == n }!.1 : rgb(0x3B6A78)).withAlphaComponent(intro * (on ? 0.95 : 0.8)), on ? 6 : 3) }
@@ -94,7 +101,7 @@ func drawSystem(_ t: Double) {
     for (key, b) in [("you", you), ("zhi", zhi), ("game", game), ("rules", rules), ("qwen", qwen), ("hand", hand)] {
         let on = step.on.contains(key), k = on ? ease(s / 0.35) : 0; rect(b.r, 26, fill: rgb(0x0C2229, intro), stroke: b.c.withAlphaComponent(intro * (0.6 + 0.4 * k)), line: 3 + 4 * k)
         let a = intro * (0.82 + 0.18 * k)
-        if key == "game" { kitchen.pose(2 + t * 0.45); kitchen.look(from: SCNVector3(12, 16.5, 11.5), to: SCNVector3(12, 0, -5.0), fov: 33); ctx.saveGState(); NSBezierPath(roundedRect: b.r.insetBy(dx: 5, dy: 5), xRadius: 22, yRadius: 22).addClip(); let im = scene3D(940, 600); im.draw(in: b.r.insetBy(dx: 5, dy: 5), from: .zero, operation: .sourceOver, fraction: a, respectFlipped: true, hints: nil); C.deep.withAlphaComponent(0.78 * a).setFill(); CGRect(x: b.r.minX, y: b.r.maxY - 66, width: b.r.width, height: 66).fill(); ctx.restoreGState(); text(b.name, b.r.minX + 28, b.r.maxY - 58, 36, C.rice, .heavy, alpha: a); continue }
+        if key == "game" { ctx.saveGState(); NSBezierPath(roundedRect: b.r.insetBy(dx: 5, dy: 5), xRadius: 22, yRadius: 22).addClip(); let gt = (t * 0.9).truncatingRemainder(dividingBy: 20.6); if frames == nil { kitchen.pose(gt); _ = viewReplay(gt) }; let im = picture("replay", gt), z = im.size; im.draw(in: b.r.insetBy(dx: 5, dy: 5), from: CGRect(x: z.width * 0.12, y: z.height * 0.09, width: z.width * 0.76, height: z.height * 0.76 * (16.0 / 9) / (460.0 / 290)), operation: .sourceOver, fraction: a, respectFlipped: true, hints: nil); C.deep.withAlphaComponent(0.78 * a).setFill(); CGRect(x: b.r.minX, y: b.r.maxY - 66, width: b.r.width, height: 66).fill(); ctx.restoreGState(); text(b.name, b.r.minX + 28, b.r.maxY - 58, 36, C.rice, .heavy, alpha: a); continue }
         text(b.name, b.r.minX + 28, b.r.minY + 20, 46, on ? b.c.blended(withFraction: 0.25, of: .white)! : C.rice, .heavy, alpha: a); text(b.sub, b.r.minX + 30, b.r.minY + (key == "you" || key == "zhi" ? 100 : 82), 27, C.mist, .semibold, alpha: a)
         if key == "rules" { for (j, o) in options.enumerated() { let show = i == 0 ? 0 : i == 1 ? out((s - 0.4 - Double(j) * 0.35) / 0.4) : 1; let y = b.r.minY + 134 + Double(j) * 39; let first = j == 0 && i == 1; rect(CGRect(x: b.r.minX + 24, y: y, width: b.r.width - 48, height: 34), 9, fill: (first ? C.red : rgb(0x1C4754)).withAlphaComponent(show * a)); text(o.0, b.r.minX + 38, y + 0, 24, C.rice, .semibold, alpha: show * a) } }
         if key == "qwen" { let pick = i == 2 ? out((s - 1.8) / 0.4) : i > 2 ? 1 : 0; rect(CGRect(x: b.r.minX + 24, y: b.r.minY + 134, width: b.r.width - 48, height: 74), 12, fill: b.c.withAlphaComponent(0.9 * pick * a)); text("Chop the\nnext fish", b.r.minX + 40, b.r.minY + 137, 25, C.deep, .bold, alpha: pick * a); text("in under 0.1 seconds", b.r.minX + 26, b.r.minY + 226, 23, C.mist, .semibold, alpha: pick * a) }
@@ -107,12 +114,25 @@ func drawSystem(_ t: Double) {
     text(step.head, 90, 872 + 14 * (1 - a), 52, C.rice, .heavy, alpha: a); text(step.body, 92, 948 + 14 * (1 - a), 31, C.mist, .semibold, width: 1760, alpha: a)
     for j in 0..<steps.count { rect(CGRect(x: 1640 + Double(j) * 40, y: 900, width: 28, height: 8), 4, fill: (j == i ? C.gold : rgb(0x3B6A78)).withAlphaComponent(intro)) }
 }
+let icons = Dictionary(uniqueKeysWithValues: ["sushi", "nori", "rice", "fish"].compactMap { n in NSImage(contentsOf: here.appendingPathComponent("icons/\(n).png")).map { (n, $0) } })
+/// An order as the game shows it: the dish, and below it what goes in and what has to be cooked.
+func orderCard(_ x: Double, _ n: Double, alpha: Double) {
+    if alpha <= 0.01 { return }; ctx.saveGState(); ctx.setAlpha(alpha); ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+    rect(CGRect(x: x, y: -14, width: 200, height: 118), 10, fill: rgb(0xF4F1EE)); rgb(0xC3CEDD).setFill(); CGRect(x: x + 9, y: 0, width: 182, height: 96).fill()
+    for j in 0..<3 { (Double(j) < 3 - n * 0 ? rgb(0x3C9A2C) : rgb(0x8AA0B4)).setFill(); CGRect(x: x + 9 + Double(j) * 62, y: 0, width: 58, height: 14).fill() }
+    icons["sushi"].map { place($0, CGRect(x: x + 47, y: 4, width: 106, height: 106)) }
+    for (j, k) in ["nori", "rice", "fish"].enumerated() { let q = CGRect(x: x + 8 + Double(j) * 63, y: 106, width: 59, height: j == 1 ? 96 : 58); rect(q, 5, fill: rgb(0xA9D3EC)); dot(q.midX, q.minY + 29, 25, .white); icons[k].map { place($0, CGRect(x: q.midX - 27, y: q.minY + 1, width: 54, height: 54)) }
+        if j == 1 { rect(CGRect(x: q.midX - 15, y: q.minY + 68, width: 30, height: 18), 3, fill: .black); rect(CGRect(x: q.midX - 20, y: q.minY + 64, width: 40, height: 5), 2, fill: .black) } }
+    ctx.endTransparencyLayer(); ctx.restoreGState()
+}
 func bubble(_ cn: String, _ en: String, _ x: Double, _ y: Double, _ c: NSColor, _ a: Double) { if a <= 0.01 { return }; let r = CGRect(x: x, y: y + 10 * (1 - a), width: 510, height: 106); rect(r, 22, fill: c.withAlphaComponent(a)); let ink = c == C.gold ? C.deep : NSColor.white; text(cn, r.minX + 24, r.minY + 9, 32, ink, .bold, alpha: a); text(en, r.minX + 25, r.minY + 59, 25, ink, .semibold, alpha: a) }
 // ---- 4: a round, rebuilt
+func viewReplay(_ t: Double) -> Double { let u = ease(t / 20.8), sw = sin(u * .pi)
+    kitchen.look(from: SCNVector3(mix(12.0, 12.6, u), mix(18.6, 16.4, sw), mix(5.6, 5.9, sw)), to: SCNVector3(mix(12.0, 12.6, u), 0, mix(-5.4, -5.2, sw)), fov: mix(42.5, 40, sw)); return min(20.4, t * 0.995) }
 func drawReplay(_ t: Double) {
-    let rt = min(20.4, t * 0.995); kitchen.pose(rt); let u = ease(t / 20.8), sw = sin(u * .pi)
-    kitchen.look(from: SCNVector3(mix(16.5, 7.5, u), mix(11.5, 12.5, sw), mix(8.8, 9.2, u)), to: SCNVector3(12.2, 1.25, -5.0), fov: mix(40, 37, sw)); place(scene3D(), CGRect(x: 0, y: 0, width: W, height: H)); wash(0, 300, 1.0, 0); wash(H - 210, H, 0, 0.9)
-    let a = out((t - 0.4) / 0.6); text("A real round, rebuilt from its data", 80, 26, 50, C.rice, .heavy, alpha: a); text("The chefs, pots and plates move as they did in a test with two computer chefs.", 82, 94, 28, C.rice, .semibold, alpha: a * (1 - ease((t - 7) / 0.8)))
+    let rt = viewReplay(t); kitchen.pose(rt); place(picture("replay", t), CGRect(x: 0, y: 0, width: W, height: H)); if frames == nil { wash(0, 300, 1.0, 0) }; wash(H - 210, H, 0, 0.75)
+    let a = out((t - 0.4) / 0.6), hd = a * (1 - ease((t - 9) / 0.8)); rect(CGRect(x: W - 790, y: 34, width: 756, height: 124), 20, fill: C.deep.withAlphaComponent(0.86 * hd)); text("A real round, rebuilt in 3D", W - 762, 42, 46, C.rice, .heavy, alpha: hd); text("Everyone moves as they did in the recording.", W - 760, 106, 28, C.gold, .semibold, alpha: hd)
+    let fi = round.frames.lastIndex { $0.t <= rt } ?? 0; for j in 0..<min(5, round.frames[fi].orders) { orderCard(26 + Double(j) * 212, Double(j), alpha: a) }
     for (p, c) in kitchen.pots(rt) { let q = project(p); let r = CGRect(x: q.x - 44, y: q.y - 8, width: 88, height: 16); rect(r, 8, fill: C.deep.withAlphaComponent(0.8)); let hot = c > 1.35; rect(CGRect(x: r.minX + 3, y: r.minY + 3, width: 82 * min(1, c), height: 10), 5, fill: hot ? C.red : c >= 1 ? C.gold : C.leaf) }
     var tags: [(CGPoint, String, NSColor, Bool)] = []
     for (n, c) in [("One", C.blue), ("Two", C.red)] { if let m = round.moves[n]!.last(where: { $0.t <= rt + 0.4 }) { tags.append((project(kitchen.chefHead(n)), m.w, c, m.q)) } }
@@ -120,14 +140,15 @@ func drawReplay(_ t: Double) {
     for g in tags { let w = Double(NSAttributedString(string: g.1, attributes: [.font: font(28, .bold)]).size().width) + (g.3 ? 118 : 40); let r = CGRect(x: g.0.x - w / 2, y: g.0.y - 52, width: w, height: 50); rect(r, 25, fill: g.2); text(g.1, r.minX + 20, r.minY + 6, 28, .white, .bold); if g.3 { rect(CGRect(x: r.maxX - 88, y: r.minY + 8, width: 76, height: 34), 17, fill: .white); text("Qwen", r.maxX - 50, r.minY + 10, 22, rgb(0x6A3FC0), .bold, .center) } }
     let sc = kitchen.score(rt); var pop = 0.0; for (f, g) in zip(round.frames.dropFirst(), round.frames) where f.score > g.score && rt >= f.t && rt < f.t + 0.6 { pop = 1 - (rt - f.t) / 0.6 }
     dot(122, H - 92, 34 + 8 * pop, C.gold); dot(122, H - 92, 24 + 6 * pop, rgb(0xF2A93B)); text("\(sc.formatted(.number.locale(Locale(identifier: "en_US"))))", 176, H - 140 - 6 * pop, 68 + 10 * pop, C.rice, .heavy, alpha: a)
+    rect(CGRect(x: 1296, y: H - 112, width: 592, height: 72), 20, fill: C.deep.withAlphaComponent(0.82 * a))
     dot(1330, H - 76, 10, C.blue.withAlphaComponent(a)); text("chef 1, rules only", 1352, H - 96, 28, C.rice, .semibold, alpha: a); dot(1610, H - 76, 10, C.red.withAlphaComponent(a)); text("chef 2, with Qwen", 1632, H - 96, 28, C.rice, .semibold, alpha: a)
 }
 // ---- 5: end
 func drawEnd(_ t: Double) {
-    kitchen.pose(19.6); let u = ease(t / 6); kitchen.look(from: SCNVector3(mix(7.5, 9, u), mix(12.5, 15, u), mix(9.2, 13, u)), to: SCNVector3(12.2, 0.2, -5), fov: 35); place(scene3D(), CGRect(x: 0, y: 0, width: W, height: H)); C.deep.withAlphaComponent(0.84).setFill(); CGRect(x: 0, y: 0, width: W, height: H).fill(using: .sourceOver)
+    if frames == nil { kitchen.pose(20.3); _ = viewReplay(20.6) }; let u = ease(t / 9); place(picture("replay", 20.7), CGRect(x: 0, y: 0, width: W, height: H).insetBy(dx: -40 * u, dy: -22 * u)); C.deep.withAlphaComponent(0.8).setFill(); CGRect(x: 0, y: 0, width: W, height: H).fill(using: .sourceOver)
     let a = out((t - 0.4) / 0.7), b = out((t - 0.9) / 0.7), c = out((t - 1.5) / 0.7)
     text("1,020 points together", W / 2, 350 + 24 * (1 - a), 112, C.gold, .heavy, .center, alpha: a); text("Best round so far with a real player and 小智, sushi kitchen 1-2", W / 2, 506 + 20 * (1 - b), 40, C.rice, .semibold, .center, alpha: b)
-    text("Game mod in C#. Chef in Rust. Qwen on the Mac. 小智 online. Video in Swift.", W / 2, 640 + 16 * (1 - c), 32, C.mist, .semibold, .center, alpha: c)
+    text("Game mod in C#. Chef in Rust. Qwen on the Mac. 小智 online. Video in Swift and Blender.", W / 2, 640 + 16 * (1 - c), 32, C.mist, .semibold, .center, alpha: c)
 }
 
 // ---- the clip, read frame by frame and cropped to the game window
@@ -153,4 +174,8 @@ let args = CommandLine.arguments
 if args.count >= 4, args[1] == "still" {
     let c = CGContext(data: nil, width: Int(W), height: Int(H), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
     draw(Double(args[2])!, c); try! NSBitmapImageRep(cgImage: c.makeImage()!).representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: args[3]))
+} else if args.count >= 3, args[1] == "dump" { // every 3D frame as numbers
+    var d: [String: Any] = ["stations": round.stations.map { ["id": $0.id, "k": $0.k, "x": $0.x, "z": $0.z, "g": $0.g ?? ""] }]
+    for (n, r, v) in [("title", title, viewTitle), ("replay", replay, viewReplay)] { d[n] = (0..<Int(((r.upperBound - r.lowerBound) * FPS).rounded())).map { i -> [String: Any] in let t = Double(i) / FPS; return kitchen.dump(v(t)) } }
+    try! JSONSerialization.data(withJSONObject: d).write(to: URL(fileURLWithPath: args[2]))
 } else if args.count >= 3, args[1] == "render" { try! render(URL(fileURLWithPath: args[2]), args.count >= 5 ? Double(args[3])!..<Double(args[4])! : 0..<total) } else { print("video still SECONDS OUT.png | video render OUT.mov [FROM TO]") }

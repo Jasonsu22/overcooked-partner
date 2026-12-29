@@ -1,0 +1,11 @@
+{
+ "title": "What if your partner in Overcooked was a computer, and you could just talk to him?",
+ "s1": "So how does he know what's going on? He doesn't watch the screen. A small mod inside the game tells him where everything is, about thirty times a second.",
+ "s2": "From that, a set of rules works out what he could do right now. Chop, cook, plate up, serve, wash up. And if something's about to burn, that always comes first.",
+ "s3": "When a few moves look about equally good, a small language model called Qwen picks one. It runs right here on the Mac. And while he's busy with one move, it's already thinking about the next.",
+ "s4": "Then he simply walks over and does it. And right after that, he looks at the kitchen again, so he can react to whatever you do.",
+ "s5": "When you say something, your words go two ways at once. Straight to the chef, who starts moving in about four tenths of a second. 小智 hears you too, and talks back.",
+ "s6": "小智 always knows what the chef is up to, so he talks as if he's the one cooking. He cheers, he warns you, he tells bad jokes... and sometimes, he asks you for help.",
+ "replay": "And this is a real round, rebuilt in 3D from the data the game sent us. Every walk, every pot, every plate. Nobody is steering here. The chef in red asks Qwen what to do next. The one in blue just follows the rules.",
+ "end": "With a real player, the best round so far is one thousand and twenty points. Not bad, for the two of you."
+}

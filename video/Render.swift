@@ -6,13 +6,17 @@ func soundtrack(_ span: Range<Double>) -> [Float] {
     let sr = 48000.0, n = Int((span.upperBound - span.lowerBound) * sr); var m = [Float](repeating: 0, count: Int(total * sr) + 48000)
     func note(_ at: Double, _ f: Double, _ v: Double, _ len: Double, _ bright: Double) { let s = Int(at * sr); for i in 0..<Int(len * sr) where s + i < m.count { let x = Double(i) / sr; let e = exp(-x * 5.5 / len) * min(1, x * 400); m[s + i] += Float(v * e * (sin(2 * .pi * f * x) + bright * exp(-x * 14) * sin(2 * .pi * f * 3.93 * x))) } }
     let beat = 60.0 / 104, chords: [[Double]] = [[261.63, 329.63, 392.0, 440.0], [220.0, 261.63, 329.63, 392.0], [174.61, 220.0, 261.63, 329.63], [196.0, 246.94, 293.66, 392.0]], pattern = [0, 2, 1, 3, 2, 1, 3, 2]
+    let long = Dictionary(uniqueKeysWithValues: voice.map { ($0.0, spoken($0.0)) })
     var k = 0; var t = 0.35; while t < total - 1.6 { let bar = k / 8, c = chords[bar % 4]; let i = pattern[k % 8]; if (k * 7 + bar) % 5 != 3 { note(t, c[i] * (k % 16 > 11 ? 2 : 1), 0.055, 0.7, 0.35) }; if k % 8 == 0 { note(t, c[0] / 2, 0.10, 1.6, 0.05) }; if k % 8 == 4 { note(t, c[2] / 2, 0.06, 1.2, 0.05) }; k += 1; t += beat / 2 }
-    for i in 0..<m.count { let x = Double(i) / sr; let duck = 1 - 0.8 * ease((x - 4.8) / 0.8) * (1 - ease((x - 20.0) / 1.0)); m[i] *= Float(duck * (1 - ease((x - total + 2.2) / 2.0))) }
+    for i in 0..<m.count { let x = Double(i) / sr; let duck = 1 - 0.85 * ease((x - clip.lowerBound + 0.2) / 0.8) * (1 - ease((x - clip.upperBound + 0.6) / 1.0)); var under = 1.0; for (k, at) in voice { under = min(under, 1 - 0.62 * ease((x - at + 0.35) / 0.35) * (1 - ease((x - at - long[k]!) / 0.6))) }; m[i] *= Float(duck * under * (1 - ease((x - total + 2.2) / 2.0))) }
     // the clip's sound
     let a = AVURLAsset(url: clipURL); if let tr = a.tracks(withMediaType: .audio).first, let r = try? AVAssetReader(asset: a) {
         let o = AVAssetReaderTrackOutput(track: tr, outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: sr, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false]); r.add(o)
         r.timeRange = CMTimeRange(start: CMTime(seconds: clipFrom, preferredTimescale: 48000), duration: CMTime(seconds: clip.upperBound - clip.lowerBound, preferredTimescale: 48000)); r.startReading()
         while let b = o.copyNextSampleBuffer(), let d = CMSampleBufferGetDataBuffer(b) { let at = CMSampleBufferGetPresentationTimeStamp(b).seconds - clipFrom; var len = 0; var p: UnsafeMutablePointer<Int8>?; CMBlockBufferGetDataPointer(d, atOffset: 0, lengthAtOffsetOut: nil, totalLengthOut: &len, dataPointerOut: &p); p!.withMemoryRebound(to: Float.self, capacity: len / 4) { f in for i in 0..<len / 4 { let x = at + Double(i) / sr; if x < 0 { continue }; let g = ease(x / 0.6) * (1 - ease((x - 14.7) / 0.8)) * 0.85; let j = Int((clip.lowerBound + x) * sr); if j < m.count { m[j] += f[i] * Float(g) } } } } }
+    // the narration
+    for (k, at) in voice { guard let f = try? AVAudioFile(forReading: here.appendingPathComponent("voice/ryan/\(k).wav")), let b = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: AVAudioFrameCount(f.length)) else { print("no voice for", k); continue }; try? f.read(into: b); let q = b.floatChannelData![0], step = f.fileFormat.sampleRate / sr
+        for i in 0..<Int(Double(b.frameLength) / step) - 2 { let u = Double(i) * step, n = Int(u), w = Float(u - Double(n)); let j = Int(at * sr) + i; if j < m.count { m[j] += (q[n] * (1 - w) + q[n + 1] * w) * 1.15 } } }
     let s0 = Int(span.lowerBound * sr); return (0..<n).map { max(-0.97, min(0.97, s0 + $0 < m.count ? m[s0 + $0] : 0)) }
 }
 func render(_ url: URL, _ span: Range<Double>) throws {

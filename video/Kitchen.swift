@@ -114,6 +114,14 @@ final class Kitchen {
         }
         for (s, n) in held where !alive.contains(s) { n.removeFromParentNode(); held[s] = nil; shown["s\(s)"] = nil; steam[s]?.forEach { $0.isHidden = true } }
     }
+    /// The same moment as plain numbers, for Blender.
+    func dump(_ t: Double) -> [String: Any] {
+        pose(t); let (i, u) = at(t); let f = round.frames[u < 0.5 ? i : i + 1]; let near = round.frames[i]
+        func it(_ x: Thing?) -> String { x.map { $0.k + ":" + $0.p.map { $0 == "SushiFish" ? "fish" : $0 == "Seaweed" ? "nori" : $0 == "CookedRice" ? "rice" : "raw" }.sorted().joined(separator: "+") } ?? "" }
+        var c: [String: Any] = [:]; for (n, k) in chefs { let b = k.childNode(withName: "body", recursively: false)!; c[n] = ["p": [k.position.x, k.position.z], "yaw": b.eulerAngles.y, "lean": b.eulerAngles.x, "bob": b.position.y, "feet": legs[n]!.map { [$0.position.y, $0.position.z] }, "item": it((u < 0.5 ? near : f).chefs[n]?.c)] }
+        let from = camera.position, m = camera.worldFront
+        return ["t": t, "chefs": c, "items": f.items.compactMap { x -> [String: Any]? in x.s.map { ["s": $0, "i": it(x), "cook": x.c ?? 0, "chop": x.ch ?? 0] } }, "cam": [from.x, from.y, from.z], "dir": [m.x, m.y, m.z], "fov": camera.camera!.fieldOfView]
+    }
     func score(_ t: Double) -> Int { let (i, u) = at(t); return Int(round.frames[u < 0.5 ? i : i + 1].score) }
     func chefHead(_ name: String) -> SCNVector3 { let p = chefs[name]!.position; return SCNVector3(p.x, 2.55, p.z) }
     func pots(_ t: Double) -> [(SCNVector3, Double)] { let (i, u) = at(t); return round.frames[u < 0.5 ? i : i + 1].items.compactMap { it in guard it.k == "pot", let c = it.c, c > 0, let s = round.stations.first(where: { $0.id == it.s }) else { return nil }; return (SCNVector3(s.x, 1.75, -s.z), c) } }
