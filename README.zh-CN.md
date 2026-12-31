@@ -20,6 +20,7 @@
   <img src="https://img.shields.io/badge/游戏-Steam%20版胡闹厨房%202-F16E22?style=flat-square" alt="Steam 版《胡闹厨房 2》">
   <img src="https://img.shields.io/badge/语言-中文%20%7C%20English-2E9E5B?style=flat-square" alt="会说中文和英文">
   <img src="https://img.shields.io/badge/厨师-Rust-555555?style=flat-square&logo=rust&logoColor=white" alt="厨师程序用 Rust 编写">
+  <img src="https://img.shields.io/badge/许可-MIT-2E9E5B?style=flat-square" alt="MIT 许可">
 </p>
 
 ## ⚡ 快速开始
@@ -221,7 +222,7 @@
 
 **会改动我的 Steam 游戏吗？**不会。模组装在副本里，存档也是单独的一份。
 
-**要花钱吗？**模组免费。你需要自己拥有《胡闹厨房 2》。xiaozhi.me 的账号目前是免费的。
+**要花钱吗？**模组免费，以 MIT 许可开源。你需要自己拥有《胡闹厨房 2》。xiaozhi.me 的账号目前是免费的。
 
 **不要语音也能玩吗？**可以。在设置里关掉语音，或者安装时加 `--no-voice`，他就安静地做菜。
 
@@ -399,4 +400,7 @@ level s_sushi_1_2                               发给 48920：打开一个厨�
 
 ## 📄 许可
 
-本仓库还没有选定许可证，因此保留所有权利。上面列出的项目各自保留原来的许可。
+[MIT](LICENSE)。Copyright 2026 Jason Su。
+
+- `voice-app/` 里的改动基于 py-xiaozhi，它有自己的 [MIT 许可](voice-app/LICENSE-py-xiaozhi)。
+- 截图中是《胡闹厨房 2》的画面。游戏和它的图像归制作方所有，不在本许可范围内。

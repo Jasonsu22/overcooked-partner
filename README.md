@@ -20,6 +20,7 @@
   <img src="https://img.shields.io/badge/game-Overcooked!%202%20on%20Steam-F16E22?style=flat-square" alt="Overcooked! 2 on Steam">
   <img src="https://img.shields.io/badge/speaks-中文%20%7C%20English-2E9E5B?style=flat-square" alt="Speaks Chinese and English">
   <img src="https://img.shields.io/badge/chef-Rust-555555?style=flat-square&logo=rust&logoColor=white" alt="The chef is written in Rust">
+  <img src="https://img.shields.io/badge/license-MIT-2E9E5B?style=flat-square" alt="MIT License">
 </p>
 
 ## ⚡ Quick start
@@ -221,7 +222,7 @@ Eleven kitchens are marked as good for the two of you. In 20 of the 56 kitchens 
 
 **Does it change my Steam game?** No. The mod lives in a copy, with its own copy of your saved progress.
 
-**What does it cost?** The mod is free. You need your own Overcooked! 2. A xiaozhi.me account is free at the time of writing.
+**What does it cost?** The mod is free and open source under the MIT license. You need your own Overcooked! 2. A xiaozhi.me account is free at the time of writing.
 
 **Can I play without the voice?** Yes. Switch the voice off in Settings, or install with `--no-voice`. He then cooks in silence.
 
@@ -399,4 +400,7 @@ While the voice is on, your speech and short reports about the round go to xiaoz
 
 ## 📄 License
 
-No license has been chosen for this repository yet, so all rights are reserved. The projects above keep their own licenses.
+[MIT](LICENSE). Copyright 2026 Jason Su.
+
+- The changes in `voice-app/` build on py-xiaozhi, which is under its own [MIT license](voice-app/LICENSE-py-xiaozhi).
+- The screenshots show Overcooked! 2. The game and its pictures belong to their makers and are not covered by this license.
