@@ -2,6 +2,8 @@
 // Out: one JSON object per frame tick. In: "<Player> <stick x> <stick y> <pickup> <use> <dash>", e.g. "Two 0.7 -0.7 0 0 0" (stick y +1 moves towards lower z).
 // Menu keys: "key <InControl key> <ms>", e.g. "key Space 100". They work while the game is in the background.
 // "level <scene>" starts that kitchen for two split-keyboard players, from the title page, the menu or the couch Arcade lobby. The kitchens on offer are written to levels.txt.
+// "partner on" and "partner off" switch him on and off, like the button.
+// "window <0-3>" opens a page of the partner window, "window -1" closes it.
 // Input expires after 0.25 s without a new line, and the chef returns to its human controls.
 using System; using System.Collections.Generic; using System.Globalization; using System.Net; using System.Net.Sockets;
 using System.Reflection; using System.Text; using System.Threading; using BepInEx; using UnityEngine;
@@ -61,8 +63,8 @@ public class StateLink : BaseUnityPlugin
         var c = b.Control; if (c.Count != 1 || !KeyDown(c.Get(0))) return false;
         if (!told) { told = true; Log.LogInfo("first menu key accepted: " + c.Get(0)); } return true;
     }
-    public static void KeyState(InControl.KeyBindingSource __instance, ref bool __result) { if (!__result && Pressed(__instance)) __result = true; }
-    public static void KeyValue(InControl.KeyBindingSource __instance, ref float __result) { if (__result == 0 && Pressed(__instance)) __result = 1; }
+    public static void KeyState(InControl.KeyBindingSource __instance, ref bool __result) { if (PartnerUI.Open) { __result = false; } if (!__result && Pressed(__instance)) __result = true; }
+    public static void KeyValue(InControl.KeyBindingSource __instance, ref float __result) { if (PartnerUI.Open) { __result = 0; } if (__result == 0 && Pressed(__instance)) __result = 1; }
     public static bool Focused() { return Application.isFocused || anyKey; }
     public static IEnumerable<CodeInstruction> FocusCheck(IEnumerable<CodeInstruction> code)
     {
@@ -70,7 +72,7 @@ public class StateLink : BaseUnityPlugin
         foreach (var c in code) { if (c.opcode == OpCodes.Call && Equals(c.operand, from)) c.operand = to; yield return c; }
     }
     // Narrow the lobby's own choice down to one kitchen. Only kitchens the lobby offers anyway.
-    static volatile string asked, wanted;   // asked for over the network; wanted only once checked against what this player owns
+    internal static volatile string asked, wanted, notice;   // asked for over the network; wanted only once checked against what this player owns
     static string SceneFor2(SceneDirectoryData.SceneDirectoryEntry e) { var v = e == null || !e.AvailableInLobby || e.Theme == (SceneDirectoryData.LevelTheme)6 ? null : e.GetSceneVarient(2); return v == null ? null : v.SceneName; }
     public static void OnlyWanted(SceneDirectoryData.SceneDirectoryEntry __0, ref bool __result) { if (wanted != null) __result = SceneFor2(__0) == wanted; }
     bool listed;
@@ -95,7 +97,7 @@ public class StateLink : BaseUnityPlugin
         File.WriteAllText(Path.Combine(Paths.GameRootPath, "stars.txt"), b.ToString());
     }
     static void Plain(StringBuilder b, object o) { for (var t = o.GetType(); t != null && t != typeof(UnityEngine.Object) && t != typeof(object); t = t.BaseType) foreach (var f in t.GetFields(Any | BindingFlags.DeclaredOnly)) if (f.FieldType.IsPrimitive || f.FieldType == typeof(string) || f.FieldType.IsEnum) b.Append(" ").Append(f.Name).Append("=").Append(f.GetValue(o)); }
-    float menuNext; bool clicked;
+    float menuNext, clickAgain; bool clicked;
     static readonly FieldInfo Checking = typeof(StartScreenFlow).GetField("m_bCheckingForEngagement", Any | BindingFlags.Static), Manager = typeof(StartScreenFlow).GetField("m_PlayerManager", Any);
     /// From the title page to the lobby through the game's own functions, so no key presses and no focus are needed.
     void Menus()
@@ -107,10 +109,11 @@ public class StateLink : BaseUnityPlugin
             var done = (VoidGeneric<GamepadUser>)Delegate.CreateDelegate(typeof(VoidGeneric<GamepadUser>), title, typeof(StartScreenFlow).GetMethod("OnEngagementFinished", Any));
             ((PlayerManager)Manager.GetValue(title)).StartGameownerEngagement(ControlPadInput.PadNum.One, null, done); Checking.SetValue(null, false); Logger.LogInfo("menu: player 1 signed in"); return;
         }
+        if (clicked && Time.unscaledTime > clickAgain) clicked = false; // a first start asks about the screen edges and the like before the menu works
         var users = Team17.Online.ServerUserSystem.m_Users; if (users.Count == 0 || clicked) return;
         FrontendCoopTabOptions tab = null; foreach (var t in Resources.FindObjectsOfTypeAll<FrontendCoopTabOptions>()) if (t.gameObject.scene.IsValid()) tab = t; if (tab == null) return;
         if (users.Count == 1) { Logger.LogInfo("menu: split keyboard " + Team17.Online.ServerUserSystem.SplitUser(users._items[0].Engagement)); return; }
-        clicked = true; menuNext = Time.unscaledTime + 3; Logger.LogInfo("menu: couch arcade"); tab.OnCouchPlayClicked();
+        clicked = true; clickAgain = Time.unscaledTime + 12; menuNext = Time.unscaledTime + 3; Logger.LogInfo("menu: couch arcade"); tab.OnCouchPlayClicked();
     }
     void Lobby()
     {
@@ -119,9 +122,9 @@ public class StateLink : BaseUnityPlugin
         if (!listed) { listed = true; var b = new StringBuilder(); foreach (var e in Owned(lobby)) b.Append(SceneFor2(e)).Append(" ").Append(e.Theme).Append("\n"); File.WriteAllText(Path.Combine(Paths.GameRootPath, "levels.txt"), b.ToString()); try { Stars(Owned(lobby)); } catch (Exception x) { Logger.LogWarning("stars.txt: " + x.Message); } }
         if (asked == null) return; string name = asked; asked = null; wanted = null;
         foreach (var e in Owned(lobby)) if (SceneFor2(e) == name) {
-            wanted = name; Logger.LogInfo("starting " + name); for (int i = 0; i < Team17.Online.ClientUserSystem.m_Users.Count; i++) server.SelectTheme(e.Theme, i); return;
+            wanted = name; notice = "ok"; Logger.LogInfo("starting " + name); for (int i = 0; i < Team17.Online.ClientUserSystem.m_Users.Count; i++) server.SelectTheme(e.Theme, i); return;
         }
-        Logger.LogWarning("not on offer here: " + name);
+        notice = "missing"; Logger.LogWarning("not on offer here: " + name);
     }
     static string SaveDir;
     public static void RedirectSaves(ref string __result) { __result = SaveDir + "/"; }
@@ -138,6 +141,8 @@ public class StateLink : BaseUnityPlugin
                     keysUntil = Math.Max(keysUntil, until + 300 * TimeSpan.TicksPerMillisecond); anyKey = true; continue; // keep "focus" a little longer so the release counts
                 }
                 if (p.Length == 2 && p[0] == "level") { asked = p[1]; continue; }
+                if (p.Length == 2 && p[0] == "window") { int n; if (int.TryParse(p[1], out n)) PartnerUI.Ask = n; continue; }
+                if (p.Length == 2 && p[0] == "partner") { PartnerUI.Switch = p[1] == "on" ? 1 : 0; continue; } // 0-3 opens that page of the partner window, -1 closes it
                 if (p.Length != 6) continue;
                 AgentPad pad; lock (Pads) { if (!Pads.TryGetValue(p[0], out pad)) continue; }
                 lock (pad) {

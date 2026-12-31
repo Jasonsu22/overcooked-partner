@@ -124,6 +124,7 @@ impl Desk {
                 if r.iter().any(|x| x.0 == Task::Now(d)) { return json!({"ok": true, "did": "already on it"}); } r.push((Task::Now(d), Instant::now())); drop(r); self.add(vec![Task::Now(d)]); json!({"ok": true, "did": format!("{d:?} now").to_lowercase()}) }
             "note" => { // from the voice app: something 小智 should bring up himself
                 let mut l = self.live.lock().unwrap(); if !l.in_round || !(a.text == "no answer yet" || a.text.starts_with("request failed: ")) { return json!({"ok": false}); } l.happened(a.text.chars().take(160).collect()); json!({"ok": true}) }
+            "health" => { let l = self.live.lock().unwrap(); let mut v = json!({"ok": true, "in_round": l.in_round, "chef_is": l.chef_is, "score": l.score}); if let Some(h) = crate::llm::HEALTH.lock().unwrap().clone() { for (k, x) in serde_json::to_value(h).unwrap().as_object().unwrap() { v[k] = x.clone(); } } v }
             "stop" => self.stop(), "continue" => self.resume(),
             "put_down" => { self.add(vec![Task::PutDown]); json!({"ok": true, "did": "putting it down"}) }
             "start" => {
@@ -141,8 +142,8 @@ impl Desk {
         for line in BufReader::new(s).lines().map_while(Result::ok) {
             let Ok(a) = serde_json::from_str::<Ask>(&line) else { return }; // not ours (a web page, say): hang up
             let (cmd, about) = (a.cmd.clone(), [&a.text, &a.item, &a.duty, &a.first].iter().filter(|s| !s.is_empty()).map(|s| s.as_str()).collect::<Vec<_>>().join(" ")); let r = self.answer(a);
-            if cmd != "status" && cmd != "chat" && cmd != "turn" { crate::trace::send(if cmd == "heard" { "player" } else { "xiaozhi" }, "link", &cmd, &about, json!({"ok": r["ok"], "did": r["did"], "why": r["why"]})); }
-            if cmd != "status" && cmd != "chat" && cmd != "turn" { println!("{cmd} \"{about}\" -> {r}"); }
+            if cmd != "status" && cmd != "health" && cmd != "chat" && cmd != "turn" { crate::trace::send(if cmd == "heard" { "player" } else { "xiaozhi" }, "link", &cmd, &about, json!({"ok": r["ok"], "did": r["did"], "why": r["why"]})); }
+            if cmd != "status" && cmd != "health" && cmd != "chat" && cmd != "turn" { println!("{cmd} \"{about}\" -> {r}"); }
             if writeln!(out, "{r}").is_err() { return; }
         }
     }

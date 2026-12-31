@@ -20,6 +20,7 @@ import numpy as np
 from src.core.event_bus import Events
 from src.logging import get_logger
 from src.mcp.tools import kitchen
+from src.mcp.tools.kitchen import prefs
 from src.plugins.base import Plugin
 
 logger = get_logger()
@@ -29,11 +30,11 @@ TALKED_RECENTLY = 180.0
 OVER_AFTER, OVER_ANYWAY = 1.0, 2.0  # the end of a round: this long after the last sentence, and at most this much longer because of noise
 QUIET_FIRST = 2.5  # never start within this long after anyone spoke
 BETWEEN_ROUNDS = 6  # with no round running he starts this often, each time after a longer quiet, until the player says something
-CHAT_AFTER = (5.0, 7.0)  # Jason wants him talkative
+CHAT_AFTER = (4.5, 6.5)  # Jason wants him talkative
 CHAT_POLL = 2.0
 SMALL_NEWS_AFTER = 3.0  # a served dish can wait; fire, a lost order or the end of a round cannot
 URGENT = re.compile(r"fire|burn|over|started|milestone|teamwork|request failed|no answer yet|ran out|expired|lost", re.I)
-NOISE_AFTER = 60.0
+NOISE_AFTER = 8.0  # sound without a pause and without one understood sentence is noise, not a player
 HUSH = re.compile(r"安静|别说话|不要说话|少说|闭嘴|别吵|be quiet|stop talking|shut up", re.I)
 TALK = re.compile(r"可以说话|说话吧|聊聊天|陪我聊|you can talk", re.I)
 BYE = re.compile(r"再见|拜拜|晚安|\bbye\b", re.I)
@@ -60,7 +61,7 @@ class AnswerGuardPlugin(Plugin):
         self.tasks: set = set()
         self.live = False  # the player wants the microphone on
         self.idle_since = 0.0
-        self.heard_at = 0.0
+        self.heard_at, self.began = 0.0, time.monotonic()
         self.said_bye = False
         self.resuming = False
         self.in_round = False
@@ -148,6 +149,10 @@ class AnswerGuardPlugin(Plugin):
         if kind == "stt" and text:
             if kitchen.is_own_start(text):
                 return  # the server repeats the wake word we sent
+            if kitchen.is_only_sound(text):  # music: no answer to that, and it is not the player talking
+                logger.info("only a sound, nobody spoke: %s", ascii(text))
+                self._run(self._cmd.abort_speaking())
+                return
             self.end_turn()
             if HUSH.search(text) or TALK.search(text):
                 self.hushed = not TALK.search(text)
@@ -266,6 +271,7 @@ class AnswerGuardPlugin(Plugin):
             if now - asked_at >= CHAT_POLL:
                 asked_at = now
                 state = await kitchen.ask_chef(cmd="chat")
+                kitchen.player_quiet = now - self.heard_at if self.heard_at else now - self.began
                 now = time.monotonic()
                 if self.event_seen is None and state.get("ok"):
                     self.event_seen = state.get("event_id") if not state.get("event") else -1
@@ -290,7 +296,7 @@ class AnswerGuardPlugin(Plugin):
             else:
                 self.over_since = None
             due = QUIET_FIRST if URGENT.search(state.get("event") or "") else SMALL_NEWS_AFTER
-            if quiet < QUIET_FIRST or not (news and quiet >= due or quiet > wait * (1 + self.between)) or self.silent_starts >= 2 and quiet < 60:
+            if quiet < QUIET_FIRST or not (news and quiet >= due or quiet > wait * prefs.patience() * (1 + self.between)) or self.silent_starts >= 2 and quiet < 20:
                 continue
             word = self._ctx.get_config().get_config("WAKE_WORD_OPTIONS.WAKE_WORD", "你好小智")
             from src.constants.constants import ListeningMode

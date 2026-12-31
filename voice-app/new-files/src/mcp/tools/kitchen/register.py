@@ -3,13 +3,14 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import random
 import time
 from collections.abc import Callable
 
 from src.logging import get_logger
 from src.mcp.tooling import McpTool, Property, PropertyList, PropertyType
 
-from . import trace
+from . import prefs, trace
 
 logger = get_logger()
 NEVER = "不要问玩家累不累、困不困、要不要休息，也不要说玩家声音低落；不要像客服一样问“还需要什么”。"
@@ -38,6 +39,31 @@ async def ask_chef(timeout: float = 1.5, **ask) -> dict:
         return await asyncio.wait_for(go(), timeout)
     except (OSError, ValueError, asyncio.TimeoutError):
         return {"ok": False, "why": "the game or the chef program is not running"}
+
+
+LONG_QUIET = 22.0
+POKE = (  # the player has not said a word for a while: get him talking
+    "玩家好一会儿没说话了。问他一个轻松的小问题，比如今天过得怎么样、晚上想吃什么。",
+    "玩家好一会儿没理你了。假装委屈，问他是不是只顾着做菜把你忘了。",
+    "玩家一直没说话。猜一猜他在想什么，猜得离谱一点，再问猜对没有。",
+    "玩家好一会儿没出声。问他要不要换个分工，或者现在最需要你帮什么。",
+    "玩家太安静了。跟他打个小赌，比如谁先端出下一盘，问他敢不敢。",
+    "玩家很久没说话了。出一个跟吃有关的二选一，问他选哪个。",
+)
+PLAIN = {"joke", "joke2", "tease", "tease2", "cheer", "spoil", "spoil2", "doing", "see", "life", "goal", "talk", "idle"}
+_pokes = [random.randrange(len(POKE)), 0]
+
+
+def poke(plan: str, quiet: float) -> str | None:
+    """Every other time, when nothing more important is going on: a question or a bit of sulking instead of a remark."""
+    if quiet < LONG_QUIET or plan not in PLAIN:
+        _pokes[1] = 0 if quiet < LONG_QUIET else _pokes[1]
+        return None
+    _pokes[1] += 1
+    if _pokes[1] % 2 == 0:
+        return None
+    _pokes[0] += 1
+    return POKE[_pokes[0] % len(POKE)] + "只说一句。"
 
 
 _tasks: set = set()
@@ -87,7 +113,12 @@ def register_kitchen_tools(add_tool: Callable[[McpTool], None]) -> None:
     async def chat(_args: dict) -> str:
         a = await ask_chef(cmd="turn")  # the chef program sees the kitchen and says what is worth talking about
         _report("chat", a)
-        a["style"] = "用“我”说一句短的口语，像一起打游戏的老朋友，爱开玩笑、爱撒娇、有情绪，每次换个说法；少提问，不讲长故事；食材名说中文，不要念英文。doing 里的事还没做完，不要说已经做好了。" + NEVER
+        from src.mcp.tools import kitchen
+
+        if how := poke(str(a.get("plan")), kitchen.player_quiet):
+            a["plan"], a["how_to_speak"] = "poke", how
+            trace.send("link", "xiaozhi", "turn", how, plan="poke")
+        a["style"] = prefs.style() + NEVER
         return json.dumps(a, ensure_ascii=False)
 
     none = PropertyList([])

@@ -244,3 +244,19 @@ Events: fire, a lost order, round start and round over are said after 5 s of qui
 - Installed: all of the above, 121 tests pass. Source backup: experiments/agent-src-30dec-1120. Not pushed to GitHub.
 - NEXT ideas: Jason's OK for new kitchens in LEVELS (mine_2_5, rapids_2_1, balloon_2_2, balloon_2_3, sushi_4_1, lunar_1_2, festivemashup_1_1); s_wizard_3_3 finishes burgers but does not serve them.
 - LEVELS: s_mine_2_5 (Burrito 2-5) added with Jason's OK, 30 Dec; eleven kitchens now. The others stay out until Jason says so.
+
+## 30 Dec, evening: a window in the game, installer, Ollama
+- `statelink/PartnerUI.cs`: window (` or F8, orange button), pages Play, Talk, Settings, Connect 小智, Model; Chinese and English. Settings in `partner.json`. Tests: `test-tools/window.py 0..4|-1|on|off`.
+- `partner-app/`: "Overcooked Partner.app" starts chef and voice, asks for the microphone, ends both with the game or when switched off. Log: `partner.log`.
+- Voice app: new mode `--mode game` (src/ui/game), 127.0.0.1:48922. First-time setup tested against a stand-in cloud (code, wait, connect). `prefs.py` reads partner.json: character, how often he talks, name, language.
+- xiaozhi.me: no public API to sign in, add a device or set the character, so the window guides through the website. Names read there on 30 Dec, nothing changed.
+- `CHEF_MODEL=ollama:NAME` (llm.rs). Tested with a stand-in; Ollama is not installed on this Mac. Remote command `health`.
+- Installer: overcooked-partner/install.sh, tested in fresh folders (now deleted). A first start asks about the screen edges; the mod now tries the menu again every 12 s.
+- NOT tested: the window with the real microphone and 小智, a second computer, a real Ollama. Before all this: experiments/before-gui.
+
+## 30 Dec, 22:25: first round with the real voice through the window (Jason: "it works")
+- He stayed silent for a minute at a time: the game's music (-37 to -46 dB at the microphone) counted as somebody talking, until NOISE_AFTER (60 s). `voice_boost.py` now compares with the usual loudness of the last 10 s; NOISE_AFTER 8 s; CHAT_AFTER 4.5-6.5 s; talk level x0.8 normal, x0.45 often. After 22 s without a word from the player every other turn asks or sulks (`poke` in register.py).
+- "你: 。" in the chat: music recognised as notes (very likely: he answered "你这一串音符"). Lines without a letter or digit are ignored and his answer to them is cut off.
+- pick.py had grown to 17 GB (MLX keeps freed buffers) and filled the internal disk with swap. Now `mx.set_cache_limit` and `clear_cache`: 2.9 GB after 100 decisions.
+- Subtitles with names (我/小智), two lines, everywhere in the game, 8 s.
+- voice-app/tests: 36 cases pass. NOT yet heard in the game: all of the above.

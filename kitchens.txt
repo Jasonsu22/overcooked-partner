@@ -1,0 +1,60 @@
+s_balloon_1_5|Balloon 1-5|热气球 1-5|easy
+s_chinatown_1_1|Chinatown 1|唐人街 1|easy
+s_chinatown_1_4|Chinatown 4|唐人街 4|easy
+s_chinatown_1_7|Chinatown 7|唐人街 7|easy
+s_lunar_1_4|Lunar New Year 4|新春 4|easy
+s_mine_2_4|Mine 2-4|矿洞 2-4|easy
+s_mine_2_5|Mine 2-5|矿洞 2-5|easy
+s_sushi_1_1|Sushi 1-1|寿司 1-1|easy
+s_sushi_1_2|Sushi 1-2|寿司 1-2|easy
+s_sushi_1_3|Sushi 1-3|寿司 1-3|easy
+s_sushi_1_4|Sushi 1-4|寿司 1-4|easy
+s_balloon_2_2|Balloon 2-2|热气球 2-2|good
+s_balloon_2_3|Balloon 2-3|热气球 2-3|good
+s_rapids_2_1|Rapids 2-1|激流 2-1|good
+s_sushi_4_1|Sushi 4-1|寿司 4-1|good
+s_balloon_5_2|Balloon 5-2|热气球 5-2|fair
+s_balloon_6_4|Balloon 6-4|热气球 6-4|fair
+s_chinatown_1_2|Chinatown 2|唐人街 2|fair
+s_chinatown_1_3|Chinatown 3|唐人街 3|fair
+s_chinatown_1_6|Chinatown 6|唐人街 6|fair
+s_festivemashup_1_1|Festive 1|节日 1|fair
+s_lunar_1_1|Lunar New Year 1|新春 1|fair
+s_lunar_1_2|Lunar New Year 2|新春 2|fair
+s_lunar_1_3|Lunar New Year 3|新春 3|fair
+s_mine_2_6|Mine 2-6|矿洞 2-6|fair
+s_mine_4_3|Mine 4-3|矿洞 4-3|fair
+s_mine_4_6|Mine 4-6|矿洞 4-6|fair
+s_mine_5_3|Mine 5-3|矿洞 5-3|fair
+s_moonfestival_1_1|Moon Festival 1|中秋 1|fair
+s_moonfestival_1_2|Moon Festival 2|中秋 2|fair
+s_moonfestival_1_4|Moon Festival 4|中秋 4|fair
+s_moonfestival_1_5|Moon Festival 5|中秋 5|fair
+s_rapids_3_5|Rapids 3-5|激流 3-5|fair
+s_summer_1_1|Summer 1|夏日 1|fair
+s_sushi_4_5|Sushi 4-5|寿司 4-5|fair
+s_sushi_5_1|Sushi 5-1|寿司 5-1|fair
+s_wonderland_1_1|Winter 1|冬日 1|fair
+s_wonderland_1_2|Winter 2|冬日 2|fair
+s_wonderland_1_3|Winter 3|冬日 3|fair
+s_wonderland_1_4|Winter 4|冬日 4|fair
+s_wonderland_1_5|Winter 5|冬日 5|fair
+s_Summer_1_3|Summer 3|夏日 3|hard
+s_chinatown_1_5|Chinatown 5|唐人街 5|hard
+s_festivemashup_1_2|Festive 2|节日 2|hard
+s_festivemashup_1_3|Festive 3|节日 3|hard
+s_festivemashup_1_4|Festive 4|节日 4|hard
+s_festivemashup_1_5|Festive 5|节日 5|hard
+s_lunar_1_5|Lunar New Year 5|新春 5|hard
+s_moonfestival_1_3|Moon Festival 3|中秋 3|hard
+s_rapids_4_2A|Rapids 4-2|激流 4-2|hard
+s_space_6_2|Space 6-2|太空 6-2|hard
+s_space_6_5_GTG|Space 6-5|太空 6-5|hard
+s_summer_1_2|Summer 2|夏日 2|hard
+s_summer_1_4|Summer 4|夏日 4|hard
+s_summer_1_5|Summer 5|夏日 5|hard
+s_wizard_3_1|Wizard 3-1|魔法 3-1|hard
+s_wizard_3_2|Wizard 3-2|魔法 3-2|hard
+s_wizard_3_3|Wizard 3-3|魔法 3-3|hard
+s_wizard_5_5|Wizard 5-5|魔法 5-5|hard
+s_wizard_school_3_4|Wizard 3-4|魔法 3-4|hard

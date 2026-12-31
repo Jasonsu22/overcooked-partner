@@ -1,3 +1,19 @@
+diff --git a/src/activation/factory.py b/src/activation/factory.py
+index deaaa79..16e280f 100644
+--- a/src/activation/factory.py
++++ b/src/activation/factory.py
+@@ -11,6 +11,11 @@ def create_activation_ui(mode: str, activation_service, init_result: dict) -> An
+ 
+         return GuiActivation(activation_service, init_result)
+ 
++    if normalized == "game":  # local addition: the Overcooked mod's window
++        from src.ui.game import GameActivation
++
++        return GameActivation(activation_service, init_result)
++
+     from src.activation.terminal import TerminalActivation
+ 
+     return TerminalActivation(activation_service, init_result)
 diff --git a/src/audio_codecs/audio_codec.py b/src/audio_codecs/audio_codec.py
 index 77162d6..7a53c8c 100644
 --- a/src/audio_codecs/audio_codec.py
@@ -49,6 +65,19 @@ index c378a3d..6e21999 100644
          )
          await container.plugins.setup_all(ctx, cmd)
          container.session.set_audio(audio.codec if not audio.failed else None)
+diff --git a/src/cli.py b/src/cli.py
+index 5c01547..a89113b 100644
+--- a/src/cli.py
++++ b/src/cli.py
+@@ -31,7 +31,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+     parser = argparse.ArgumentParser(description=SystemConstants.APP_DISPLAY_NAME)
+     parser.add_argument(
+         "--mode",
+-        choices=["gui", "tui", "gpio"],
++        choices=["gui", "tui", "gpio", "game"],
+         default="gui",
+         help=t("cli.mode_help"),
+     )
 diff --git a/src/mcp/mcp_server.py b/src/mcp/mcp_server.py
 index 2245fbb..9cf9ccb 100644
 --- a/src/mcp/mcp_server.py
@@ -65,7 +94,7 @@ index 2245fbb..9cf9ccb 100644
          preserved = [
              tool for tool in self.tools
 diff --git a/src/plugins/ui_presenter.py b/src/plugins/ui_presenter.py
-index 2e0aa62..0c00a6b 100644
+index 2e0aa62..895508c 100644
 --- a/src/plugins/ui_presenter.py
 +++ b/src/plugins/ui_presenter.py
 @@ -126,8 +126,26 @@ class UiPresenter:
@@ -76,7 +105,7 @@ index 2e0aa62..0c00a6b 100644
 +            from src.mcp.tools import kitchen
 +
 +            text = message.get("text")
-+            if text and not (msg_type == "stt" and kitchen.is_own_start(text)):  # he started himself: the player said nothing
++            if text and not (msg_type == "stt" and (kitchen.is_own_start(text) or kitchen.is_only_sound(text))):  # he started himself: the player said nothing
                  self.set_chat_text(text)
 +                if not text.startswith("% ") and (msg_type == "stt" or message.get("state") == "sentence_start"):
 +                    if msg_type == "stt":
@@ -96,6 +125,22 @@ index 2e0aa62..0c00a6b 100644
          elif msg_type == "llm":
              if emotion := message.get("emotion"):
                  self.set_emotion(emotion)
+diff --git a/src/ui/shared/factory.py b/src/ui/shared/factory.py
+index 63c4bf8..e9e3249 100644
+--- a/src/ui/shared/factory.py
++++ b/src/ui/shared/factory.py
+@@ -36,6 +36,11 @@ def create_viewport(
+             runtime_tool_names=runtime_tool_names,
+         )
+ 
++    if normalized == "game":  # local addition: the Overcooked mod's window
++        from src.ui.game import GameViewManager
++
++        return GameViewManager(event_bus=event_bus, task_manager=task_manager)
++
+     if normalized == "gpio" and sys.platform == "linux":
+         from src.ui.gpio import GpioViewManager
+ 
 diff --git a/src/ui/tui/app.py b/src/ui/tui/app.py
 index 1d30299..9d98758 100644
 --- a/src/ui/tui/app.py

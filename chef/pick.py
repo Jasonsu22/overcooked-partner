@@ -2,11 +2,10 @@
 import copy,glob,json,os,sys,time
 out=sys.stdout; sys.stdout=sys.stderr
 import mlx.core as mx
+mx.set_cache_limit(256*1024*1024) # every kitchen text has another length: without a limit the freed buffers pile up (17 GB in one evening)
 from mlx_lm import load
 from mlx_lm.models.cache import make_prompt_cache
-HEAD="""You are chef 2 in Overcooked, playing with a partner. Choose the best next move for the team.
-Good play: finish and serve the oldest order first; keep the stove busy, cooking is the slow part; never let cooked food burn; chop while things cook; wash up when clean plates run out; do not do what the partner is already doing.
-Answer with one letter."""
+HEAD=open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"head.txt"),encoding="utf-8").read()
 m,tok=load(sorted(glob.glob(os.path.expanduser("~/.cache/huggingface/hub/models--mlx-community--Qwen3.5-4B-MLX-4bit/snapshots/*")))[0])
 def text(body): return tok.apply_chat_template([{"role":"user","content":HEAD+"\n"+body}],add_generation_prompt=True,enable_thinking=False,tokenize=False)
 MARK="@@"; pre,post=text(MARK).split(MARK); enc=lambda s: tok.encode(s,add_special_tokens=False)
@@ -14,7 +13,7 @@ base=make_prompt_cache(m); m(mx.array(enc(pre))[None],cache=base); mx.eval([c.st
 L=[enc(x)[0] for x in "ABCDEF"]
 def pick(kitchen,moves):
     body=kitchen+"\nMoves:\n"+"\n".join(f"{'ABCDEF'[i]} {x}" for i,x in enumerate(moves)); c=copy.deepcopy(base)
-    y=m(mx.array(enc(body+post))[None],cache=c)[0,-1]; s=[y[L[i]].item() for i in range(len(moves))]; return s.index(max(s))
+    y=m(mx.array(enc(body+post))[None],cache=c)[0,-1]; s=[y[L[i]].item() for i in range(len(moves))]; del c,y; mx.clear_cache(); return s.index(max(s))
 pick("Orders: Sushi","serve it|wash plates".split("|"))
 print(json.dumps({"ready":True}),file=out,flush=True)
 for line in sys.stdin:

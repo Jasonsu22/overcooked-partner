@@ -6,6 +6,7 @@ from . import trace
 from .register import ask_chef, enabled, pass_on_words, register_kitchen_tools
 
 on_answer = None  # set by the answer guard: (route, answer) -> None
+player_quiet = 0.0  # seconds since the player last said something, kept by the answer guard
 _own = ("", 0.0)
 
 
@@ -19,4 +20,9 @@ def is_own_start(text: str) -> bool:
     return bool(_own[0]) and text.strip(" ，。,.!！") == _own[0] and time.monotonic() - _own[1] < 6
 
 
-__all__ = ["ask_chef", "enabled", "is_own_start", "own_start", "pass_on_words", "register_kitchen_tools"]
+def is_only_sound(text: str) -> bool:
+    """The game's music comes back from the speech recognition as notes or bare punctuation: nobody has said anything."""
+    return not any(c.isalnum() for c in text)
+
+
+__all__ = ["ask_chef", "enabled", "is_only_sound", "is_own_start", "own_start", "pass_on_words", "register_kitchen_tools"]

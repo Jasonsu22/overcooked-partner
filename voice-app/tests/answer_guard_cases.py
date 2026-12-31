@@ -1,4 +1,5 @@
-import asyncio,os,sys,time; sys.path.insert(0,os.path.expanduser("~/Games/py-xiaozhi")); os.environ["XIAOZHI_GAME"]="1"; os.environ["XIAOZHI_DATA_DIR"]=os.path.expanduser("~/Games/py-xiaozhi-data")
+import asyncio,os,sys,time; sys.path.insert(0,os.path.expanduser("~/Games/py-xiaozhi")); os.environ["XIAOZHI_GAME"]="1"; os.environ["KITCHEN_TRACE"]=os.devnull; # keep the live dashboard's log out of it
+os.environ["XIAOZHI_DATA_DIR"]=os.path.expanduser("~/Games/py-xiaozhi-data")
 from types import SimpleNamespace as N
 from src.core.event_bus import EventBus,Events
 from src.constants.constants import DeviceState as D
@@ -23,12 +24,13 @@ async def case(name,want,run,status=None,opens=True):
     async def al(m):
         if m.get("type")=="alert": notes.append(m["message"])
     bus.on(Events.SESSION_MESSAGE,al)
-    starts=[]
+    starts=[]; cuts=[]
+    async def cut(reason=None): cuts.append(1)
     async def ut(t,m): starts.append(time.monotonic()); await bus.emit(Events.INCOMING_JSON,{'type':'stt','text':t}); return True
-    await g.setup(ctx,N(start_auto_conversation=auto,send_user_text=ut)); await g.start(); await bus.emit(Events.AUDIO_CODEC_CHANGED,C()); g.codec._boost.last_voice=0.0
+    await g.setup(ctx,N(start_auto_conversation=auto,send_user_text=ut,abort_speaking=cut)); await g.start(); await bus.emit(Events.AUDIO_CODEC_CHANGED,C()); g.codec._boost.last_voice=0.0
     await g.on_device_state_changed(D.LISTENING)
     j=lambda **m: bus.emit(Events.INCOMING_JSON,m)
-    await run(N(j=j,bus=bus,g=g,st=st,starts=starts,C=C,close=lambda:bus.emit(Events.AUDIO_CHANNEL_CLOSED)))
+    await run(N(j=j,bus=bus,g=g,st=st,starts=starts,cuts=cuts,C=C,close=lambda:bus.emit(Events.AUDIO_CHANNEL_CLOSED)))
     got=(said,len(calls)); print("ok  " if got==want else "FAIL",name,got,"brings up:",brought,"in_round:",g.in_round,"" if got==want else f"expected {want}"); await g.stop(); return got==want
 s=asyncio.sleep
 async def normal(t): await t.j(type="stt",text="你好"); await t.j(type="tts",state="start"); await t.j(type="tts",state="sentence_start",text="你好呀"); await t.j(type="tts",state="stop"); await s(1)
@@ -49,6 +51,7 @@ async def cheftwice(t): await s(.7); t.st["requests_failed"]=1; await s(.7); t.s
 R={"ok":True,"in_round":True,"last_request":""}
 
 G.OVER_AFTER,G.OVER_ANYWAY=.3,.6
+G.prefs.patience=lambda: 1.0 # the player's own setting must not change the timing here
 G.QUIET_FIRST,G.CHAT_AFTER,G.CHAT_POLL,G.NOISE_AFTER,G.SMALL_NEWS_AFTER=.8,(2.0,2.2),.2,3.0,1.5
 import numpy as np
 from src.audio_processing.voice_boost import VoiceBoost
@@ -60,6 +63,8 @@ async def event(t): await s(1); n(t,0); t.st.update(event="fire",event_id=1); aw
 async def jasontalks(t):
     for i in range(14): t.g.codec._boost.last_voice=time.monotonic(); t.st.update(event="fire",event_id=1); await s(.2)
     n(t,0); await s(.4); n(t,0); await s(1); n(t,1)
+async def music(t): # the menu music comes back as notes: no answer, and his own turn comes just as soon
+    await s(1); await t.j(type="stt",text="\u266a\u266a\u3002"); await s(.1); assert len(t.cuts)==1 and t.g.turn is None; await s(1.6); n(t,1)
 async def hespeaks(t): t.st["_sp"]=True; await s(2.8); n(t,0); t.st["_sp"]=False; await s(1); n(t,0); await s(1.8); n(t,1)
 async def pending(t): await t.j(type="stt",text="拿鱼"); await s(.4); n(t,0)
 async def hush(t): await t.j(type="stt",text="安静一点"); await answer(t); await s(3.2); n(t,0); await t.j(type="stt",text="陪我聊聊天"); await answer(t); await s(3); n(t,1)
@@ -82,7 +87,7 @@ async def oldchef(t): t.st.clear(); t.st.update(ok=False,why="unknown command");
 R={"ok":True,"in_round":True,"last_request":""}
 async def main():
     old=[("normal answer",([],0),normal),("cloud sends nothing",([],0),nothing),("tool call, no speech",([],0),toolonly),("tool call, then speech",([],0),toolthenspeech),("talking over him",([],0),talkover),("promised, but not in this kitchen",([],0),falsepromise),("refused and said so",([],0),honest),("server hangs up in a quiet round",([],1),quietclose,R),("server hangs up, nobody playing",([],0),quietclose),("connection drops mid-question",(["lost"],1),midclose),("player said bye",([],0),bye,R),("player switched the mic off",([],0),pressed_r,R),("player interrupts with x",([],0),button),("chef fails a request",([],0),chefails,R),("chef was told to stop",([],0),chefstop,R),("same failure twice",([],0),cheftwice,{**R,"last_request":"failed: x","requests_failed":0})]
-    new=[("speaks up when quiet, then again",quiet),("speaks up for news, once",event),("never while Jason talks, then does",jasontalks),("never while he talks himself",hespeaks),("not while an answer is due",pending),("hush and back",hush),("between rounds too, less and less",notround),("not with the mic off",micoff),("steady noise does not mute him",noise),("two silent starts, then he waits",silentcloud),("a served dish can wait",dish),("tells the result after the round, once",over),("chef without the chat command",oldchef),("between rounds: not to an empty room",alone),("the end of a round, in spite of music",overnoise)]
+    new=[("speaks up when quiet, then again",quiet),("speaks up for news, once",event),("never while Jason talks, then does",jasontalks),("never while he talks himself",hespeaks),("music is nobody talking",music),("not while an answer is due",pending),("hush and back",hush),("between rounds too, less and less",notround),("not with the mic off",micoff),("steady noise does not mute him",noise),("two silent starts, then he waits",silentcloud),("a served dish can wait",dish),("tells the result after the round, once",over),("chef without the chat command",oldchef),("between rounds: not to an empty room",alone),("the end of a round, in spite of music",overnoise)]
     r=[]; part=sys.argv[1]
     if part=="old":
         G.CHAT_AFTER=(99,99)
