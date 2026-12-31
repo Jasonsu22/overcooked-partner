@@ -25,4 +25,6 @@ def is_only_sound(text: str) -> bool:
     return not any(c.isalnum() for c in text)
 
 
-__all__ = ["ask_chef", "enabled", "is_only_sound", "is_own_start", "own_start", "pass_on_words", "register_kitchen_tools"]
+from .echo import is_echo, spoke  # noqa: E402
+
+__all__ = ["ask_chef", "enabled", "is_echo", "spoke", "is_only_sound", "is_own_start", "own_start", "pass_on_words", "register_kitchen_tools"]

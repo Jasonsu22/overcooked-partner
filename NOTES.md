@@ -96,7 +96,7 @@ Source kept in `experiments/raft-rules-29dec/`. Retry: fix that loop first, then
 - More tools: chop ("切一下黄瓜"), chat (doing, just_did, event, event_id, ask_player). status now holds the whole kitchen in words.
 - Getting stuck while walking marks that floor cell as blocked for the rest of the round (`Game::walls`); found in s_sushi_1_3, where the strip by the street is not walkable.
 - Jason's first real round with his own voice: 313 in s_sushi_1_3.
-- The Mac's disk filled up on 29 Dec (memory swapped to disk: game + model + the another app server). Recordings and test builds now go to /Volumes/Portable-SSD/Overcooked2-Agent.
+- The Mac's disk filled up on 29 Dec (memory swapped to disk: game + model + another app's server). Recordings and test builds now go to /Volumes/Portable-SSD/Overcooked2-Agent.
 - `survey.sh SECONDS KITCHEN...` plays unseen kitchens unattended; one line each.
 
 ### He starts talking by himself (29 Dec 2026, voice app side)
@@ -260,3 +260,10 @@ Events: fire, a lost order, round start and round over are said after 5 s of qui
 - pick.py had grown to 17 GB (MLX keeps freed buffers) and filled the internal disk with swap. Now `mx.set_cache_limit` and `clear_cache`: 2.9 GB after 100 decisions.
 - Subtitles with names (我/小智), two lines, everywhere in the game, 8 s.
 - voice-app/tests: 36 cases pass. NOT yet heard in the game: all of the above.
+
+## 31 Dec: his own voice came back as Jason's (speakers, no earphones)
+- Cause: the echo remover (WebRTC in py-xiaozhi) compared only with his own voice and needs 1-2 s of it to learn the room; pieces got out meanwhile. The game's music was not compared at all.
+- Now compared with all the Mac plays (`AEC reference system`, Core Audio tap in libs/system_loopback; audio_codec.py chooses it on macOS, `XIAOZHI_ECHO=self` for the old way). Without the permission macOS gives silence, noticed after 0.6 s of his voice: back to the old way.
+- `src/audio_processing/echo_gate.py`: while the speakers play, only a sound that echo removal leaves mostly untouched passes (0.12 s look-back). Off for earphones (by device name). `kitchen/echo.py`: a sentence that repeats his last 8 s is ignored.
+- Measured on this Mac, speakers: his voice alone at 75 % volume 0.0 %, with game sound at 45 % 0.2 % got through; a second voice mixed in over both 82 % and understood but for a word or two. Apple's own voice processing let some of his words through at 19 %.
+- Costs about 0.2 s more before he answers. 36 voice cases pass. Helper app rebuilt with NSAudioCaptureUsageDescription (macOS asks once). Tried with 小智 in the terminal over the speakers (Jason: "it works"). NOT tested: in the game, where macOS must give the helper app its permission. Before: experiments/before-echo.

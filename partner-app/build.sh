@@ -8,6 +8,7 @@ cat > "$A.new/Contents/Info.plist" <<'P'
 <key>CFBundleIdentifier</key><string>local.overcooked.partner</string><key>CFBundleName</key><string>Overcooked Partner</string><key>CFBundleExecutable</key><string>partner</string>
 <key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>1.0</string><key>CFBundleVersion</key><string>1</string><key>LSUIElement</key><true/><key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>NSMicrophoneUsageDescription</key><string>Your cooking partner listens while you play Overcooked, so that you can talk to him.</string>
+<key>NSAudioCaptureUsageDescription</key><string>So that he does not mistake his own voice or the game's music from the speakers for you. Nothing is recorded.</string>
 </dict></plist>
 P
 swiftc -O -swift-version 5 "$D/main.swift" -o "$A.new/Contents/MacOS/partner"; codesign -s - --force "$A.new" 2>/dev/null; rm -rf "$A"; mv "$A.new" "$A"; echo "built $A"

@@ -153,6 +153,10 @@ class AnswerGuardPlugin(Plugin):
                 logger.info("only a sound, nobody spoke: %s", ascii(text))
                 self._run(self._cmd.abort_speaking())
                 return
+            if kitchen.is_echo(text):  # his own words from the speakers
+                logger.info("his own echo, nobody spoke: %s", ascii(text))
+                self._run(self._cmd.abort_speaking())
+                return
             self.end_turn()
             if HUSH.search(text) or TALK.search(text):
                 self.hushed = not TALK.search(text)

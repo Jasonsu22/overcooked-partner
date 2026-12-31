@@ -15,10 +15,17 @@ index deaaa79..16e280f 100644
  
      return TerminalActivation(activation_service, init_result)
 diff --git a/src/audio_codecs/audio_codec.py b/src/audio_codecs/audio_codec.py
-index 77162d6..7a53c8c 100644
+index 77162d6..c5fda33 100644
 --- a/src/audio_codecs/audio_codec.py
 +++ b/src/audio_codecs/audio_codec.py
-@@ -69,6 +69,7 @@ class AudioCodec:
+@@ -1,4 +1,6 @@
+ import asyncio
++import os
++import sys
+ import threading
+ import time
+ from collections.abc import Callable
+@@ -69,6 +71,7 @@ class AudioCodec:
  
          # 监听器（线程安全）
          self._encoded_callback: Callable | None = None
@@ -26,7 +33,7 @@ index 77162d6..7a53c8c 100644
          self._encode_gate: Callable[[], bool] | None = None
          self._audio_listeners: list[AudioListener] = []
          self._listeners_lock = threading.Lock()
-@@ -155,6 +156,18 @@ class AudioCodec:
+@@ -155,6 +158,18 @@ class AudioCodec:
              if self._aec is not None and self._aec.active:
                  audio_converted = self._aec.process_near(audio_converted)
  
@@ -40,11 +47,117 @@ index 77162d6..7a53c8c 100644
 +            audio_converted = self._boost(audio_converted)
 +            self._boost.n += 1
 +            if self._boost.n % max(1, int(80000 / max(1, len(audio_converted)))) == 0:
-+                logger.info(f"microphone: {self._boost.report()}")
++                logger.info(f"microphone: {self._boost.report()}, echo: {self.aec_reference_mode}, held back {self._aec.gate.shut if self._aec else 0:.0f} s")
 +
              # 2. Opus 编码（float32 输入）
              if self._encoded_callback and (
                  self._encode_gate is None or self._encode_gate()
+@@ -319,6 +334,8 @@ class AudioCodec:
+ 
+             frame_delay = int(config.get_config("AEC_OPTIONS.FRAME_DELAY", 3))
+             requested_mode = config.get_config("AEC_OPTIONS.REFERENCE_MODE", "self")
++            if sys.platform == "darwin":  # local change: the game's sound is echo too, so compare with all the Mac plays
++                requested_mode = os.environ.get("XIAOZHI_ECHO", "system")
+             far_source, actual_mode = create_far_end_source(
+                 requested_mode,
+                 far_rate=self.device_config.output_sample_rate,
+@@ -348,6 +365,13 @@ class AudioCodec:
+                 near_delay_ms=near_delay_ms,
+             )
+             self._aec_reference_mode = actual_mode if self._aec.active else "off"
++            import sounddevice as _sd
++
++            from src.audio_processing.echo_gate import ON_THE_HEAD
++
++            name = str(_sd.query_devices(self.device_config.output_device_id, "output")["name"])  # local addition
++            self._aec.gate.enabled = not ON_THE_HEAD.search(name)
++            self._boost = None  # another device: decide again whether to raise the voice
+         except Exception as e:
+             logger.warning(f"创建 AEC 引擎失败，已旁路: {e}", exc_info=True)
+             self._aec = None
+diff --git a/src/audio_processing/aec_engine.py b/src/audio_processing/aec_engine.py
+index 6818e47..edc10c1 100644
+--- a/src/audio_processing/aec_engine.py
++++ b/src/audio_processing/aec_engine.py
+@@ -23,6 +23,7 @@ from typing import Protocol
+ 
+ import numpy as np
+ 
++from src.audio_processing.echo_gate import EchoGate
+ from src.logging import get_logger
+ 
+ logger = get_logger()
+@@ -161,6 +162,8 @@ class AecEngine:
+             else None
+         )
+         self._first_near_call = True
++        self._gate = EchoGate()  # local addition
++        self._far_level = 0.0
+         self._lock = threading.Lock()
+         self._active = False
+         self._closed = False
+@@ -226,6 +229,10 @@ class AecEngine:
+     def active(self) -> bool:
+         return self._active
+ 
++    @property
++    def gate(self) -> EchoGate:
++        return self._gate
++
+     @property
+     def far_end_mode(self) -> str:
+         """当前实际生效的远端参考模式（'self' / 'system' / 'self_fallback' / 'off'）."""
+@@ -289,7 +296,7 @@ class AecEngine:
+                     self._feed_one_far_frame_locked()
+ 
+             self._fail_count = 0
+-            return out
++            return self._gate(near_block, out, self._far_level)  # local addition: only a person gets through
+         except Exception as e:
+             self._on_failure("near", e)
+             return block
+@@ -327,6 +334,7 @@ class AecEngine:
+             return
+         frame_f32 = self._far_buffer[: self._frame]
+         self._far_buffer = self._far_buffer[self._frame :]
++        self._far_level = float(np.sqrt(np.mean(frame_f32 * frame_f32)))
+         i16 = self._float_to_i16(frame_f32)
+         ctypes.memmove(self._far_in, i16.ctypes.data, self._frame * 2)
+         ret = self._apm.process_reverse_stream(
+diff --git a/src/audio_processing/system_loopback_source.py b/src/audio_processing/system_loopback_source.py
+index 319e292..9bd200b 100644
+--- a/src/audio_processing/system_loopback_source.py
++++ b/src/audio_processing/system_loopback_source.py
+@@ -58,6 +58,7 @@ class SystemLoopbackFarEndSource:
+         self._closed = False
+         self._fallback: SelfFarEndSource | None = None
+         self._mode = "system"
++        self._own = self._heard = 0.0  # local addition: seconds this app played, and the loudest the loopback gave meanwhile
+ 
+         if stream_factory is not None:
+             self._stream = stream_factory(target_device_name)
+@@ -114,6 +115,9 @@ class SystemLoopbackFarEndSource:
+         fallback = self._fallback
+         if fallback is not None:
+             fallback.feed_self_output(outdata)
++        elif self._heard < 1e-4 and float(np.sqrt(np.mean(outdata * outdata))) > 0.005:
++            # local addition: without the permission macOS hands over silence and no error
++            self._own += len(outdata) / self._far_rate
+ 
+     def drain_16k(self) -> np.ndarray:
+         if self._closed:
+@@ -133,6 +137,11 @@ class SystemLoopbackFarEndSource:
+             self._activate_fallback(exc)
+             return np.empty(0, dtype=np.float32)
+ 
++        if raw is not None and len(raw):
++            self._heard = max(self._heard, float(np.abs(raw).max()))
++        if self._own > 0.6 and self._heard < 1e-4:
++            self._activate_fallback(RuntimeError("the Mac's sound stays silent; allow System Audio Recording for this app"))
++            return np.empty(0, dtype=np.float32)
+         if raw is None or len(raw) == 0:
+             return np.empty(0, dtype=np.float32)
+ 
 diff --git a/src/bootstrap/plugin_wiring.py b/src/bootstrap/plugin_wiring.py
 index c378a3d..6e21999 100644
 --- a/src/bootstrap/plugin_wiring.py
@@ -94,10 +207,10 @@ index 2245fbb..9cf9ccb 100644
          preserved = [
              tool for tool in self.tools
 diff --git a/src/plugins/ui_presenter.py b/src/plugins/ui_presenter.py
-index 2e0aa62..895508c 100644
+index 2e0aa62..d57b0c8 100644
 --- a/src/plugins/ui_presenter.py
 +++ b/src/plugins/ui_presenter.py
-@@ -126,8 +126,26 @@ class UiPresenter:
+@@ -126,8 +126,28 @@ class UiPresenter:
              return
          msg_type = message.get("type")
          if msg_type in ("tts", "stt"):
@@ -105,7 +218,9 @@ index 2e0aa62..895508c 100644
 +            from src.mcp.tools import kitchen
 +
 +            text = message.get("text")
-+            if text and not (msg_type == "stt" and (kitchen.is_own_start(text) or kitchen.is_only_sound(text))):  # he started himself: the player said nothing
++            if text and msg_type == "tts" and message.get("state") == "sentence_start" and not text.startswith("%"):
++                kitchen.spoke(text)
++            if text and not (msg_type == "stt" and (kitchen.is_own_start(text) or kitchen.is_only_sound(text) or kitchen.is_echo(text))):  # he started himself: the player said nothing
                  self.set_chat_text(text)
 +                if not text.startswith("% ") and (msg_type == "stt" or message.get("state") == "sentence_start"):
 +                    if msg_type == "stt":

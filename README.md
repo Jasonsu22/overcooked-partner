@@ -228,7 +228,9 @@ Eleven kitchens are marked as good for the two of you. In 20 of the 56 kitchens 
 
 **Can I play online with friends?** This mod is made for a round on one Mac. Playing online with it has not been tested.
 
-**He does not hear me well.** Use headphones or turn the game's music down: the music reaches the microphone too.
+**He answers his own voice, or the game's music.** Allow *Overcooked Partner* under System Settings → Privacy & Security → Screen & System Audio Recording. He then knows what comes from the speakers and ignores it. Nothing is recorded.
+
+**He does not hear me well.** Speak up a little or turn the game down, above all when he is talking himself. With headphones there is no echo at all.
 
 **He talks too much, or too little.** Settings → *Talks by himself*. It works at once.
 
