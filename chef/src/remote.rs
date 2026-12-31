@@ -6,7 +6,7 @@ use std::{io::{BufRead, BufReader, Write}, net::{TcpListener, TcpStream}, sync::
 
 pub const PORT: u16 = 48921;
 /// Kitchens he plays well, without moving floors, cars or stairs (Jason: no hard maps).
-const LEVELS: &[&str] = &["s_sushi_1_1", "s_sushi_1_2", "s_sushi_1_3", "s_sushi_1_4", "s_balloon_1_5", "s_chinatown_1_1", "s_mine_2_4"];
+const LEVELS: &[&str] = &["s_sushi_1_1", "s_sushi_1_2", "s_sushi_1_3", "s_sushi_1_4", "s_balloon_1_5", "s_chinatown_1_1", "s_mine_2_4", "s_mine_2_5", "s_chinatown_1_7", "s_chinatown_1_4", "s_lunar_1_4"];
 static LAST: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(usize::MAX);
 /// Any of them but the last one.
 fn choose(n: usize, last: usize) -> usize { let i = n % LEVELS.len(); if i == last { (i + 1) % LEVELS.len() } else { i } }

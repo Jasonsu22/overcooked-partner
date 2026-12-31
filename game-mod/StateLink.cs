@@ -84,6 +84,17 @@ public class StateLink : BaseUnityPlugin
         }
         return list;
     }
+    /// The star limits for two players and the plain settings of each kitchen, read from the game's own level list into stars.txt.
+    static void Stars(List<SceneDirectoryData.SceneDirectoryEntry> all)
+    {
+        var b = new StringBuilder();
+        foreach (var e in all) {
+            var v = e.GetSceneVarient(2); b.Append(v.SceneName); Plain(b, e); Plain(b, v); for (int i = 1; i <= 4; i++) b.Append(" star").Append(i).Append("=").Append(v.GetPointsForStar(i));
+            var lc = v.GetType().GetField("LevelConfig", Any); var o = lc == null ? null : lc.GetValue(v); if (o != null) Plain(b, o); b.Append("\n");
+        }
+        File.WriteAllText(Path.Combine(Paths.GameRootPath, "stars.txt"), b.ToString());
+    }
+    static void Plain(StringBuilder b, object o) { for (var t = o.GetType(); t != null && t != typeof(UnityEngine.Object) && t != typeof(object); t = t.BaseType) foreach (var f in t.GetFields(Any | BindingFlags.DeclaredOnly)) if (f.FieldType.IsPrimitive || f.FieldType == typeof(string) || f.FieldType.IsEnum) b.Append(" ").Append(f.Name).Append("=").Append(f.GetValue(o)); }
     float menuNext; bool clicked;
     static readonly FieldInfo Checking = typeof(StartScreenFlow).GetField("m_bCheckingForEngagement", Any | BindingFlags.Static), Manager = typeof(StartScreenFlow).GetField("m_PlayerManager", Any);
     /// From the title page to the lobby through the game's own functions, so no key presses and no focus are needed.
@@ -105,7 +116,7 @@ public class StateLink : BaseUnityPlugin
     {
         Menus();
         var lobby = LobbyFlowController.Instance; var server = ServerLobbyFlowController.Instance; if (lobby == null || server == null) { listed = false; return; }
-        if (!listed) { listed = true; var b = new StringBuilder(); foreach (var e in Owned(lobby)) b.Append(SceneFor2(e)).Append(" ").Append(e.Theme).Append("\n"); File.WriteAllText(Path.Combine(Paths.GameRootPath, "levels.txt"), b.ToString()); }
+        if (!listed) { listed = true; var b = new StringBuilder(); foreach (var e in Owned(lobby)) b.Append(SceneFor2(e)).Append(" ").Append(e.Theme).Append("\n"); File.WriteAllText(Path.Combine(Paths.GameRootPath, "levels.txt"), b.ToString()); try { Stars(Owned(lobby)); } catch (Exception x) { Logger.LogWarning("stars.txt: " + x.Message); } }
         if (asked == null) return; string name = asked; asked = null; wanted = null;
         foreach (var e in Owned(lobby)) if (SceneFor2(e) == name) {
             wanted = name; Logger.LogInfo("starting " + name); for (int i = 0; i < Team17.Online.ClientUserSystem.m_Users.Count; i++) server.SelectTheme(e.Theme, i); return;
@@ -218,7 +229,7 @@ public class StateLink : BaseUnityPlugin
             x0 = Mathf.Min(x0, p.x); x1 = Mathf.Max(x1, p.x); z0 = Mathf.Min(z0, p.z); z1 = Mathf.Max(z1, p.z);
         }
         movingFloor = FindObjectOfType<PilotMovement>() != null; if (x1 < x0) return;
-        const float margin = 3 * Step; x0 -= margin; x1 += margin; z0 -= margin; z1 += margin; // walkways can run outside the counters
+        const float margin = 5 * Step; /* big pots stand on the floor outside the counters: 3 steps ended just before the floor in front of them */ x0 -= margin; x1 += margin; z0 -= margin; z1 += margin; // walkways can run outside the counters
         int w = Mathf.Min(120, Mathf.RoundToInt((x1 - x0) / Step) + 1), h = Mathf.Min(120, Mathf.RoundToInt((z1 - z0) / Step) + 1); float y = pc.transform.position.y;
         var b = new StringBuilder("{\"x0\":").Append(N(x0)).Append(",\"z0\":").Append(N(z0)).Append(",\"step\":").Append(N(Step)).Append(",\"rows\":[");
         var belts = new StringBuilder();

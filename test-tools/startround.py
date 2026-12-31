@@ -23,7 +23,7 @@ if d.get("elapsed") is not None:
     if "--fresh" not in sys.argv: print("a round is already running:",d["scene"]); sys.exit(0)
     t=time.time()
     while scene().get("elapsed") is not None and time.time()-t<300: time.sleep(1)
-if not want: want=random.choice(["s_sushi_1_1","s_sushi_1_2","s_sushi_1_3","s_sushi_1_4","s_balloon_1_5","s_chinatown_1_1","s_mine_2_4"])
+if not want: want=random.choice(["s_sushi_1_1","s_sushi_1_2","s_sushi_1_3","s_sushi_1_4","s_balloon_1_5","s_chinatown_1_1","s_mine_2_4","s_mine_2_5","s_chinatown_1_7","s_chinatown_1_4","s_lunar_1_4"])
 t=time.time(); asked=0
 while time.time()-t<90:
     d=scene()

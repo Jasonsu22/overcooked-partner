@@ -147,3 +147,100 @@ Events: fire, a lost order, round start and round over are said after 5 s of qui
 - "再来一局" now picks only easy kitchens (LEVELS in remote.rs), never the same twice in a row.
 - 29 Dec 06:30: game was drawing at 2880x1800; start.sh now opens it at 1440x900 (backup experiments/start-0628.sh). AgentWechat (closed at Jason's request) had used >1.5 cores and 5.4 GB.
 - 29 Dec: new role on xiaozhi.me for "Overcook" (joking, teasing, lightly flirting friend), saved with Jason's yes. Text: voice/role/role-new.md, previous: voice/role/role-old-2026-12-29.md. Needs a fresh start of the voice app.
+- 29 Dec, 09:20: "wait when the partner stands in the way" (experiments/waiting-fix/skills.rs) did not help in five kitchens, one 100 s round each, before -> with it: pasta 267 -> 276, pasta 2 88 -> 0, fruit 258 -> 251, burrito 351 -> 263, nuggets 141 -> 144. Taken out again. Recordings: survey-before-29dec (before), survey (with it). Tests stopped by Jason; balloon_2_2, chinatown_1_2, 1_3, mine_2_5, sushi_1_4 not compared yet.
+
+## 29 Dec, 23:35 (kitchen tests continued)
+- Pasta 2 (s_balloon_2_3) and Pizza 2 (s_balloon_2_2): the counters slide while you cook, so they are hard maps. Not in the easy list. (s_balloon_1_5 moves too, but he scores there.)
+- Burrito: both chefs carried rice to the same pot although a second empty one stood beside it (3 of 3 times), and the later one pressed at the full pot for 5-8 s. The waiting fix made that more frequent, which is why it scored lower.
+- New in brain.rs/skills.rs: `mate_fills` (takes the other pot), `overtaken` (turns back when the target was filled or taken on the way), PRESSES (gives up after 5 presses without effect), QUEUE (a busy station is no reason to give up from across the room; waits 0.7 s in all when close).
+- CHEF_OLD=changed,queue,pots switches these off, for comparing. `versus.sh ROUNDS SECONDS PARTS KITCHEN...` lets old and new take turns; recordings/versus on the portable disk. Source before this: experiments/agent-src-29dec-2330.
+- survey.sh and versus.sh: the "someone is playing" check only matches the real programs now.
+
+## 30 Dec, 00:30 (result of the comparison)
+- Old and new took turns, 3 rounds of 100 s each, with Qwen: Burrito 322 -> 394, Fruit 281 -> 319, Sushi 2 848 -> 879 (means). New was higher in 6 of 9 pairs, equal in 3, never lower; +10% overall. New version stays installed.
+- What helped is QUEUE (not giving up on a busy station): "is blocked" 148 -> 25 times. The full-pot check never fired in these 9 rounds, so that mistake is real but rare (correction to the note above).
+- Still open, seen in the new version: (a) both chefs bring something to the same plate and stand nose to nose for ~4 s; (b) with dirty plates in hand he stands still 2-3 s at the far end because the partner is at the sink, instead of walking there.
+- First tries, one round each: Burrito 2 (s_mine_2_5) 442, but crates and counters shift back and forth; steamer kitchen (s_chinatown_1_3) 85 with a fire; hot pot (s_chinatown_1_2) 0: both chefs put noodles into the same pot, no order fits, it burns and he cannot empty a floor pot; Pizza/Pasta (s_balloon_2_2) 0, both stand still ("nowhere to throw from").
+- Easy list unchanged.
+
+## 30 Dec, 01:05 (the two remaining pauses)
+- `face_to_face`: with both chefs' hands full they stop up to 2.08 apart, the old "nose to nose" limit was 1.6; now 2.3 in that case. `offer`: with full hands he sets out for a busy station that is more than 3 away (-3 points) instead of waiting where he stands; at the sink and the hatch he then waits up to 2 s (`queue`). Switches: CHEF_OLD=far,nose.
+- 9 pairs, old -> new (means): Burrito 355 -> 393, Fruit 292 -> 326, Sushi 2 909 -> 909. New higher in 6, equal in 1, lower in 2; +5% overall, which is within the normal ups and downs. Standing with dirty plates far from the sink: 0.4 s per round -> 0. All pauses with full hands together: unchanged, 2.8 vs 2.9 s per round. Nose to nose with four full hands did not happen in either version, so that part is not proven in the game.
+- Kept installed. Earlier comparison: recordings/versus-queue-29dec.
+
+## 30 Dec, 01:30 (emptied pot)
+- `overtaken` also turns back when the partner has just emptied or taken the pot (switch: CHEF_OLD=emptied). Before: he pressed at the empty pot for 1.1-1.5 s, 12 times in 9 rounds.
+- 4 pairs (Burrito, Sushi 2; 2 rounds each per version), without -> with: pressing without effect 2.5 -> 0.3 s per round; score 650 -> 646, so no visible gain in points. Burrito 361/361 -> 436/266: the 266 round missed its fourth delivery, the check did not fire there. Kept.
+- Scores in 100 s rounds move in steps of one delivery (about 90 points): small gains cannot be seen in them. Longer rounds would show more.
+- Tried so far: 25 of 64 kitchens (levels.txt). Good: s_sushi_1_1..1_4, s_balloon_1_5, s_chinatown_1_1, s_mine_2_4, s_mine_2_5. Whether to try the other 39 is Jason's decision.
+
+## 30 Dec, 02:35 (all kitchens; written, not yet proven)
+- Shared causes behind kitchens without points: (1) the chefs are separated and he only threw AT the partner, out of range ("nowhere to throw from"): wizard_3_3, balloon_2_2, mine_2_6, rapids_3_5. New `landing`: throws to floor the partner can reach. (2) both chefs put the same ingredient into one bowl or pot, which spoils it: wizard_school_3_4, chinatown_1_2, 1_3. New `mate_brings`/`still`/`soon` in brain.rs, `overtaken` in skills.rs. Switches: CHEF_OLD=landing,double.
+- Not touched: platforms that must be steered (MovingPlatform2, 3, 5), chinatown_1_5 (two islands with conveyors), wizard_3_2 (pizza trays never get into the oven).
+
+## 30 Dec, 03:45 (all kitchens played once)
+- s_festivemashup_1_2 and 1_4 are horde levels (waves against a castle, no round clock): the chef never starts there. Skip.
+- "moving x/y" in sort39.py counted food; count only things with holds_id/gives/serve/heat (moving.py). Chinatown 1_7, 1_4, 1_2, 1_3 and Lunar 1_4 have no moving stations.
+- With `landing` and `double`: chinatown_1_2 0 -> 133, rapids_3_5 0 -> 93, chinatown_1_3 85 -> 170 (one round each); mine_2_6 238 -> 181, 175. `comes_back`: an item thrown twice within 30 s goes onto a counter.
+- New good ones, two rounds each: chinatown_1_7 429/418, lunar_1_4 366/336, chinatown_1_4 261/258, lunar_1_2 229/246.
+
+## 30 Dec, 04:15 (easy kitchens checked)
+- s_balloon_1_5 (tomato pasta, not pizza), all of tonight's changes off/on, 3 rounds each: 226 -> 248. Fruit, `landing,double` off/on: 300 -> 304. Not worse; the low single rounds before (248, 198) were normal ups and downs.
+- Fires (2 of 3 new rounds in balloon_1_5, 1 in mine_2_4; the causes are old): washing was not interrupted by a burning pot, and after a failed rescue the pot was ignored for 5 s. New: `food_burning` ends the washing, rescue tries again after 1 s. Switch: CHEF_OLD=rescue. Source before: experiments/agent-src-30dec-0410.
+- Added to LEVELS with Jason's OK: s_chinatown_1_7, s_lunar_1_4, s_chinatown_1_4 (10 easy kitchens now).
+
+## 30 Dec, 04:12 (s_balloon_2_2)
+- He cooks: three full plates by 58 s in the round with throwing, none served. The hatch is at x=1, the stoves at x=16-23. Four counters at z=5 shuttle between x=2-6 and x=15-20: they are the ferry for plates. Idea, not built: remember counters that have been reachable for both chefs at different times, and use them in hand_over and for finished plates.
+- The game's own numbering may differ from the scene names (levels.txt lists s_balloon_2_3 before s_balloon_2_2).
+- 04:16: built (`Ferries` in game.rs sets Entity.ferry; brain.rs mate_gets, ferry_here, "bring you X to serve", "send a clean plate over"; switch CHEF_OLD=ferry). The four counters stop about 6 s on each side and need about 12 s to cross. Source before: experiments/agent-src-30dec-0440.
+
+## 30 Dec, 04:45
+- Rescue fix, 6 pairs (balloon_1_5, mine_2_4): 290 -> 308; fires 2 -> 1, pots within 2 s of burning 4 -> 1. Kept.
+- balloon_1_5: wedged for ~20 s in 2 of 6 new and once in an old round (pushing at a spot that lets nobody through). In kitchens with a moving floor `wall` did nothing; now such a spot is closed for 4 s (`soft` in game.rs, switch CHEF_OLD=soft).
+
+## 30 Dec, 04:55 (the ferry works)
+- s_balloon_2_2: 0 in every round before, now 393 in 150 s. Two reasons why he did not use the counters at first: the floor map ends 1.8 before them (normal reach 1.45), and floor on the far side (the guests' room) counted as the place to stand. `Nav::reach` adds floor up to 1.95 away for counters that slide. Two of the four counters can be reached from both sides, so two plates per visit (every 36 s).
+- s_balloon_2_3: 150 in one round (88 and 0 before).
+
+## 30 Dec, 05:15 (stars and level numbers)
+- StateLink now also writes stars.txt (star limits for two players and the level label, read from the game's own list). Previous mod: experiments/StateLink-before-stars.{cs,dll}.
+- ATTENTION: the map's numbers are the labels, not the scene names. World 2: 2-1 s_rapids_2_1, 2-2 = s_balloon_2_3 (seafood pasta, stars 260/360/480, 4th 1050), 2-3 = s_balloon_2_2 (split kitchen with the ferry, 220/300/400, 4th 700), 2-4 mine_2_4, 2-5 mine_2_5, 2-6 mine_2_6.
+- Second ferry round 323 in 150 s. mine_2_6 348 (best before 238) and mine_5_3 189 in 100 s with the ferry skill, one round each. balloon_1_5 `soft`: old wedged 20.7 s and 10.6 s in two of three rounds, new never in two; scores 270/267/201 vs 210/264.
+
+## 30 Dec, 05:35 (full games, 210 s)
+- s_balloon_2_2 (two rooms, 2-3 on the map): 522, 363, 536. Three stars at 400.
+- s_balloon_2_3 (seafood pasta, 2-2 on the map), before the change below: first full game 624. Three stars at 480.
+- Full games of s_balloon_2_3 without the timing: 624, 464, 386, 539.
+- s_balloon_2_3: the way from the stoves to the hatch is open for 35 s, then every 22 s twice for 3 s. `Gate` in game.rs learns the rhythm; brain.rs picks a finished plate up <=5 s before it opens and otherwise cooks on; skills.rs waits at the edge. Switch CHEF_OLD=gate. Source before: experiments/agent-src-30dec-0530.
+
+## 30 Dec, 05:50 (words)
+- words.rs: 17 more foods (fruit, tortilla, corn, bok choy, pepperoni, dough, chocolate, honey, marshmallow, milk, vanilla, ice...) and names for kinds of dishes. 面条/香肠 mean whatever this kitchen has. In the source; installed with the next build after the 44-kitchen run.
+- s_balloon_2_3 full game WITH the timing (`gate`): 642, 8 dishes, no lost order (one game). Without: 624, 464, 386, 539 (mean 503). Kept; the comparison was cut short because Jason wanted the other maps.
+
+## 30 Dec, 06:30 (stopped by Jason; 18 of 44 kitchens replayed, 100 s each)
+- before -> now: rapids_2_1 0 -> 353, sushi_4_1 (road) 347, mine_2_5 442 -> 370, mine_4_6 258 -> 263, balloon_6_4 125 -> 233, balloon_5_2 68 -> 133, rapids_3_5 93 -> 93, sushi_5_1 193 -> 85, mine_4_3 130 -> 68, sushi_4_5 25. Still 0: all five wizard kitchens, space_6_2, space_6_5, rapids_4_2A.
+- NEXT when Jason says so: the other 26 (chinatown_1_2, 1_3, 1_5, 1_6, lunar_1_1, 1_2, 1_3, 1_5, wonderland, festive 1_1, 1_3, 1_5, summer, moonfestival); mine_4_3 and sushi_5_1 again (lower than before); full games of rapids_2_1, sushi_4_1, mine_2_5. The list is in the session scratchpad rest2.sh.
+- Installed: the version with `gate`, `soft`, ferry and the 36 food words. Backup: experiments/agent-src-30dec-0630.
+
+### 30 Dec, morning: the rest of the 44 kitchens, bowls, pots, reach
+- Replay of all 44 kitchens finished (100 s): 17 above their earlier best, 19 the same (18 of them 0), 8 lower.
+- Full games: s_mine_2_5 1037 (star limits 240/340/460, 4th 1000), s_rapids_2_1 496 in 140 s (160/240/320, 4th 820), s_sushi_4_1 456 in 180 s (260/340/460).
+- `CHEF_OLD=bowls`: `soon` counts the partner's food only where it belongs; bowls that went round half full take the rest, spoiled ones nothing. Cakes (s_sushi_5_1): old 0, 85, new 0, 0, so no gain shown; they mostly wait there.
+- `CHEF_OLD=clash`: `Game.recipes` (learn/fits) remembers what belongs in one pot; `clashes` turns back when the partner made the pot unfit meanwhile; `wrong_mix` empties such a pot. Unit tests only, not yet seen in a game.
+- `CHEF_OLD=nowhere`: dirty plates and spoiled or burnt pots are only picked up when the sink or bin can be reached (`leads`), dirty plates can be handed over.
+- `CHEF_OLD=half`: a cooked pot that still lacks something takes the rest where it stands off the heat.
+- `CHEF_OLD=back`: `Nav::reach` allows 1.45-1.65 when no floor lies closer. Opens the hatch of s_wonderland_1_4, s_Summer_1_3, s_festivemashup_1_5, the ovens of s_wizard_3_2, a counter in s_wizard_3_3.
+- StateLink: floor map margin 5 steps instead of 3 (second hot pot of s_chinatown_1_2 was off the map). Before: experiments/StateLink-margin3.{cs,dll}.
+- Known, not touched: s_wizard_5_5 has a floating staircase of separate slabs that moves; the map stops at the gaps. s_summer_1_4 switches its sauce with a pressure plate in the floor of the other room.
+- Result of `back` (100 s, one round each): s_wonderland_1_4 0 -> 148. No points still in s_Summer_1_3 (raft has to be steered over), s_festivemashup_1_5 (cannon), s_wizard_3_2 (the ovens stand on islands no chef can walk to, so the reach rule was not the cause), s_wizard_3_3 (two burgers finished but not served).
+- `nowhere`/`half`: s_festivemashup_1_1 68 -> 312, s_wonderland_1_1 45 -> 93, s_wonderland_1_3 113 -> 96. Wider map: s_chinatown_1_2 133 -> 201, both pots used.
+- Easy kitchens after these changes: sushi_1_2 1032, chinatown_1_1 288, mine_2_4 358, balloon_1_5 270, chinatown_1_7 392, lunar_1_4 388.
+- `CHEF_OLD=sent`: with the plate on the partner's side, `still_to_send` leaves out what is on it, lies there or rides there.
+
+### 30 Dec, 11:20: all kitchens, where things stand
+- `python3 test-tools/kitchens.py` lists every kitchen with its latest and best 100 s score, full games and star limits (needs the portable disk).
+- With `sent` (one round each): moonfestival_1_4 0 -> 116, chinatown_1_6 96 -> 133, lunar_1_1 130 -> 130, chinatown_1_1 285, mine_2_6 348 -> 226, rapids_3_5 93 -> 45. The last two went down without a loop or a stuck chef in the logs; old and new have not taken turns there.
+- Still no points in the latest round: 20 kitchens (all wizard, both space, rapids_4_2A, summer 1_2-1_5, moonfestival 1_2, 1_3, 1_5, lunar_1_5, chinatown_1_5, festive 1_3 and 1_5, sushi_5_1).
+- Installed: all of the above, 121 tests pass. Source backup: experiments/agent-src-30dec-1120. Not pushed to GitHub.
+- NEXT ideas: Jason's OK for new kitchens in LEVELS (mine_2_5, rapids_2_1, balloon_2_2, balloon_2_3, sushi_4_1, lunar_1_2, festivemashup_1_1); s_wizard_3_3 finishes burgers but does not serve them.
+- LEVELS: s_mine_2_5 (Burrito 2-5) added with Jason's OK, 30 Dec; eleven kitchens now. The others stay out until Jason says so.

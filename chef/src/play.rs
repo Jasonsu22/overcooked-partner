@@ -71,6 +71,8 @@ impl Worker {
 }
 /// Has this move just been made twice, with nothing but putting down in between?
 pub fn circling(trail: &[(u32, Act)], now: (u32, Act)) -> bool { let n = trail.len(); n >= 4 && trail[n - 2] == now && trail[n - 4] == now && trail[n - 1].1 == Act::Place && trail[n - 3].1 == Act::Place && trail[n - 1].0 == trail[n - 3].0 }
+/// Thrown twice already, and here it is again?
+pub fn comes_back(thrown: &[u32], item: u32) -> bool { thrown.iter().filter(|t| **t == item).count() >= 2 }
 /// His own work: one action at a time, chosen fresh from the live kitchen.
 #[derive(Default)]
 struct Worker { failed: HashMap<(u32, Act), Instant>, given: HashMap<u32, Instant>, last: String, idle: Option<Instant>, sailed: Option<Instant>, burning: Option<Instant>, plan: Strategy, care: u32, pub llm: Option<Llm>, told: Option<Instant>, pressed: Option<Instant>, lead: bool, wished: Vec<(String, Instant)>, /// The next move, asked for while the current one is under way.
@@ -78,14 +80,17 @@ struct Worker { failed: HashMap<(u32, Act), Instant>, given: HashMap<u32, Instan
     planning: Option<(u64, Vec<(crate::plan::Job, Step, String)>, Instant)>, theirs: Option<crate::plan::Job>, focus: Option<(String, Instant)>, planned: Option<Instant>, /// What the player was asked for last.
     asked_for: Vec<crate::plan::Job>, /// His last moves, and those that only led round in a circle.
     stuck: Option<Instant>, /// He put something on the raft since the last crossing; crossings in a row that changed nothing, and what was aboard then.
-    loaded: bool, crossed: u32, cargo: Vec<u32>, trail: Vec<(u32, Act, Instant)>, circles: HashMap<(u32, Act), Instant> }
+    loaded: bool, crossed: u32, cargo: Vec<u32>, trail: Vec<(u32, Act, Instant)>, circles: HashMap<(u32, Act), Instant>, /// What he threw lately: an item that keeps coming back into his hands goes onto a counter instead.
+    thrown: Vec<(u32, Instant)> }
 impl Worker {
     fn step(&mut self, g: &mut Game) {
         let (Some(nav), Ok(me)) = (g.nav.clone(), g.chef().cloned()) else { return };
         if g.finished || g.paused || !me.active || me.respawning || g.entities.is_empty() { return; }
         self.failed.retain(|_, t| t.elapsed().as_secs() < 5); self.circles.retain(|_, t| t.elapsed().as_secs() < 12); self.given.retain(|_, t| t.elapsed().as_secs() < 40);
         if g.entities.values().any(|e| e.fire) { self.burning.get_or_insert_with(Instant::now); } else { self.burning = None; }
-        let avoid = Avoid { plan: self.plan.clone(), care: self.care, lead: self.lead, theirs: self.theirs.clone(), focus: self.focus.as_ref().filter(|f| f.1 > Instant::now()).map(|f| f.0.clone()), fire_waits: self.burning.map_or(false, |t| t.elapsed().as_secs() >= 3), failed: self.failed.keys().chain(self.circles.keys()).copied().collect(), items: self.given.keys().copied().collect(), impatient: self.idle.map_or(false, |t| t.elapsed().as_secs() >= 3) };
+        self.thrown.retain(|t| t.1.elapsed().as_secs() < 30);
+        let mut avoid = Avoid { recipes: g.recipes.clone(), gate: g.gate.shut(), plan: self.plan.clone(), care: self.care, lead: self.lead, theirs: self.theirs.clone(), focus: self.focus.as_ref().filter(|f| f.1 > Instant::now()).map(|f| f.0.clone()), fire_waits: self.burning.map_or(false, |t| t.elapsed().as_secs() >= 3), failed: self.failed.keys().chain(self.circles.keys()).copied().collect(), items: self.given.keys().copied().collect(), impatient: self.idle.map_or(false, |t| t.elapsed().as_secs() >= 3) };
+        if me.carry_id.map_or(false, |i| comes_back(&self.thrown.iter().map(|t| t.0).collect::<Vec<_>>(), i)) { avoid.failed.insert((0, Act::Throw)); }
         let partner = g.partner().cloned();
         let (mut step, to_fire, leave, on_land, loaded) = { let k = Kitchen { things: &g.entities, orders: &g.orders, me: &me, partner: partner.as_ref(), nav: &nav, aboard: &g.aboard }; (decide(&k, &avoid), sail_to_fire(&k, &avoid), leaving(&k, &avoid), ashore(&k, &avoid), cargo(&k)) };
         let raft = if g.afloat() { None } else { nearest(g, |e| e.name.contains("ControlTerminal")) };
@@ -169,8 +174,9 @@ impl Worker {
         g.cancel.store(false, SeqCst);
         let held = me.carry_id;
         match interact(g, step.at, step.act) {
-            Ok(()) => { self.crossed = 0; if step.act == Act::Place && g.aboard.contains(&step.at) { self.loaded = true; } if g.live.is_some() { trace::send("hands", "game", "done", &step.why, json!({"ms": began.elapsed().as_millis() as u64})); } g.tell(|l| l.did(&step.why)); if let (true, Some(i)) = (step.handover, held) { self.given.insert(i, Instant::now()); } let n = g.entity_updates + 1; while g.entity_updates < n { if g.next().is_err() { return; } } } // see the result before deciding again
-            Err(e) => { if g.live.is_some() { trace::send("hands", "rules", if g.stopped() { "dropped" } else { "failed" }, &format!("{}: {e}", step.why), json!({"ms": began.elapsed().as_millis() as u64})); } if !g.stopped() { println!("        {e}"); self.failed.insert((step.at, step.act), Instant::now()); } }
+            Ok(()) => { if let (Act::Throw, Some(i)) = (step.act, held) { self.thrown.push((i, Instant::now())); } self.crossed = 0; if step.act == Act::Place && g.aboard.contains(&step.at) { self.loaded = true; } if g.live.is_some() { trace::send("hands", "game", "done", &step.why, json!({"ms": began.elapsed().as_millis() as u64})); } g.tell(|l| l.did(&step.why)); if let (true, Some(i)) = (step.handover, held) { self.given.insert(i, Instant::now()); } let n = g.entity_updates + 1; while g.entity_updates < n { if g.next().is_err() { return; } } } // see the result before deciding again
+            Err(e) => { if g.live.is_some() { trace::send("hands", "rules", if g.stopped() { "dropped" } else { "failed" }, &format!("{}: {e}", step.why), json!({"ms": began.elapsed().as_millis() as u64})); } if !g.stopped() { println!("        {e}"); let urgent = crate::skills::new("rescue") && step.why.starts_with("save food"); // burning food is worth another try right away
+                self.failed.insert((step.at, step.act), if urgent { Instant::now().checked_sub(std::time::Duration::from_secs(4)).unwrap_or_else(Instant::now) } else { Instant::now() }); } }
         }
     }
 }
@@ -248,6 +254,7 @@ pub fn work(g: &mut Game, q: &Mutex<Queue>, done: &AtomicBool, test: bool, level
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test] fn stops_throwing_what_comes_back() { assert!(comes_back(&[7, 3, 7], 7)); assert!(!comes_back(&[7, 3, 4], 7)); }
     #[test] fn notices_going_in_circles() { use Act::*; assert!(circling(&[(7, Pick), (8, Place), (7, Pick), (8, Place)], (7, Pick))); assert!(!circling(&[(7, Pick), (8, Place)], (7, Pick)));
         assert!(!circling(&[(1, Pick), (5, Place), (1, Pick), (6, Place)], (1, Pick))); } // two portions of rice into two pots is honest work
 }

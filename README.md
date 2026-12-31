@@ -15,7 +15,7 @@ the game ──(mod, ~30x/s)──> chef: rules ──> Qwen ──> hands ─�
 - **voice-app/** Our changes to [py-xiaozhi](https://github.com/huangjunsen0406/py-xiaozhi) (MIT, commit 4dba539): `changes.patch` plus `new-files/`. Your sentences go straight to the chef; 小智 talks as if he were cooking, and starts conversations himself.
 - **voice/** An earlier, fully local voice, and 小智's character texts in `role/`.
 - **dashboard/** Live page of what goes between the parts: http://127.0.0.1:48930
-- **scripts/** `together.sh [kitchen]` starts everything. `survey.sh`, `duo.sh` and `ab.sh` are test rounds with two computer chefs.
+- **scripts/** `together.sh [kitchen]` starts everything. `survey.sh`, `duo.sh`, `ab.sh` and `versus.sh` (old against new behaviour) are test rounds with two computer chefs.
 - **test-tools/** Starting rounds, recording, reports. **video/** The explanation video, drawn and rendered in Swift.
 - **NOTES.md** Working notes: findings, measurements, what is still open.
 

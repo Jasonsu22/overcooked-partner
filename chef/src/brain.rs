@@ -24,7 +24,9 @@ pub struct Strategy { pub duty: Option<Duty>, /// The job the player keeps for h
 
 /// What not to use now: actions that just failed, and items put down for the partner.
 #[derive(Default)]
-pub struct Avoid { pub failed: HashSet<(u32, Act)>, pub items: HashSet<u32>, /// Waited long enough for the partner to move.
+pub struct Avoid { /// The way to the hatch is shut now but opens again: in how many seconds, 99 if nobody knows.
+    pub gate: Option<f32>, /// What belongs together in one pot, for every dish ordered so far.
+    pub recipes: Vec<Vec<String>>, pub failed: HashSet<(u32, Act)>, pub items: HashSet<u32>, /// Waited long enough for the partner to move.
     pub impatient: bool, /// It has been burning for a while and the partner is not dealing with it.
     pub fire_waits: bool, pub plan: Strategy, /// 0-3, learned per kitchen: how early to go back to the stove.
     pub care: u32, /// The model chooses from everything that is possible, not only between moves of similar worth.
@@ -179,8 +181,18 @@ impl<'a> Brain<'a> {
     /// Can the partner walk to this? Without a partner, or with a raft between us (handled elsewhere), assume so.
     fn mate_reaches(&self, s: &Entity) -> bool {
         let Some(p) = self.k.partner else { return true }; if !self.k.aboard.is_empty() { return true; } let n = self.k.nav; let f = n.field(n.cell(p.pos[0], p.pos[2]));
-        n.fronts(s.pos[0], s.pos[2]).into_iter().any(|c| n.at(&f, c).is_some())
+        n.reach(s).into_iter().any(|c| n.at(&f, c).is_some())
     }
+    /// Does he get what we put there, now or after a ride?
+    fn mate_gets(&self, s: &Entity) -> bool { s.ferry || self.mate_reaches(s) }
+    /// A free counter that rides over to the partner is on our side now.
+    fn ferry_here(&self) -> bool { self.free_counters().iter().any(|c| c.ferry) }
+    /// Clean, empty plates on the partner's side of the kitchen.
+    fn plates_over_there(&self) -> usize { self.stations().filter(|s| self.way(s, false).is_none()).filter_map(|s| self.held(s)).filter(|i| i.plate.is_some() && i.food.as_ref().map_or(true, |f| f.parts().is_empty())).count() }
+    /// The partner has all the stoves and we have none.
+    fn mate_cooks(&self) -> bool { let hot: Vec<_> = self.stations().filter(|s| s.heat.is_some()).collect(); !hot.is_empty() && !hot.iter().any(|s| self.way(s, false).is_some()) && hot.iter().any(|s| self.mate_reaches(s)) }
+    /// Something we can get to is about to burn: no time to stand and wait.
+    fn burns_here(&self) -> bool { self.stations().filter(|s| s.heat.is_some() && !s.fire && self.can_reach(s)).filter_map(|s| self.held(s)).filter_map(crate::skills::left).any(|t| t < 5.) }
     fn fires(&self) -> Vec<&'a Entity> { self.stations().filter(|s| s.fire || self.held(s).map_or(false, |i| i.fire)).collect() }
     /// Fire goes before everything. True when there is something for us to do about it (or to hold still for).
     fn firefighting(&mut self) -> bool {
@@ -209,19 +221,34 @@ impl<'a> Brain<'a> {
     fn walk(&self, s: &Entity) -> Option<u32> { self.way(s, true) }
     fn way(&self, s: &Entity, partner_blocks: bool) -> Option<u32> {
         let n = self.k.nav;
-        n.fronts(s.pos[0], s.pos[2]).into_iter().filter(|c| { let p = n.point(*c); !(partner_blocks && self.k.partner.map_or(false, |q| (q.pos[0] - p.0).hypot(q.pos[2] - p.1) < 0.95)) }).filter_map(|c| n.at(&self.field, c)).min()
+        n.reach(s).into_iter().filter(|c| { let p = n.point(*c); !(partner_blocks && self.k.partner.map_or(false, |q| (q.pos[0] - p.0).hypot(q.pos[2] - p.1) < 0.95)) }).filter_map(|c| n.at(&self.field, c)).min()
     }
     fn offer(&mut self, value: f32, at: u32, act: Act, why: String) {
         if self.avoid.failed.contains(&(at, act)) { return; }
         if self.avoid.plan.leave.map_or(false, |j| if j == Duty::Serve { why.starts_with("serve ") } else { j.covers(&why) && !why.contains("for you to") && !why.contains("onto the raft") }) { return; } // leaving a job to the player still means bringing him what he needs for it
         if self.avoid.theirs.is_some() && value < 100. && crate::plan::job(&why) == self.avoid.theirs { return; }
         let value = if value < 95. && self.avoid.focus.as_ref().map_or(false, |f| why.contains(f.as_str()) && !why.contains("to chop") && !why.contains("to cook")) { (value + 40.).min(100.) } else { value };
-        let Some(s) = self.thing(at) else { return }; let Some(d) = self.walk(s) else { if self.way(s, false).is_some() { self.in_the_way = true; } return };
+        let Some(s) = self.thing(at) else { return }; let far = self.k.me.carry_id.is_some() && self.k.aboard.is_empty() && apart(&self.k.me.pos, &s.pos) > 3. && crate::skills::new("far");
+        // the partner stands there now: with full hands and a long way to go, set out anyway, he will be gone by then
+        let d = match (self.walk(s), self.way(s, false)) { (Some(d), _) => d, (None, Some(d)) if far => d + 60, (None, way) => { if way.is_some() { self.in_the_way = true; } return } };
         let theirs = self.k.partner.map_or(false, |p| act != Act::Place && apart(&p.pos, &s.pos) + 1.5 < apart(&self.k.me.pos, &s.pos)); // leave what is nearer to the partner to them, if there is other work
         let value = if value < 95. && self.k.me.carry_id.is_none() && self.avoid.plan.duty.map_or(false, |j| j.covers(&why)) { (value + 50.).min(100.) } else { value }; // still below saving food and fires
         let score = value - d as f32 * 0.05 - if theirs { 8. } else { 0. }; // ten cells of walking cost as much as five points
         self.all.push((score, Step { at, act, why: why.clone(), handover: false }));
         if self.best.as_ref().map_or(true, |b| score > b.0) { self.best = Some((score, Step { at, act, why, handover: false })); }
+    }
+    /// The one ingredient in the partner's hands, if that is what he carries.
+    fn mate_brings(&self) -> Option<String> { if !crate::skills::new("double") { return None; } let p = self.k.partner?; let f = p.carry_food.as_ref()?.parts(); if f.len() == 1 && !p.carrying.as_ref().map_or(false, |c| c.contains("plate") || c.contains("utensil")) { f.into_iter().next() } else { None } }
+    /// What is still to be fetched once the partner has put his in: the same ingredient twice spoils the batch.
+    fn still(&self, mut miss: Vec<String>) -> Vec<String> { if let Some(i) = self.mate_brings().and_then(|b| miss.iter().position(|m| *m == b)) { miss.remove(i); } miss }
+    /// What this bowl or pot will hold when we get there.
+    /// Only if the partner's food belongs there: an egg does not go into a bowl that already has its egg.
+    fn soon(&self, s: &Entity, mut c: Vec<String>, need: &[String]) -> Vec<String> { if let (Some(b), Some(p)) = (self.mate_brings(), self.k.partner) { if apart(&p.pos, &s.pos) < apart(&self.k.me.pos, &s.pos) { c.push(b); if crate::skills::new("bowls") && missing(need, &c).is_none() { c.pop(); } } } c }
+    /// Is the partner on the way to this pot with the same food? It will be full before we get there; another empty one is better.
+    fn mate_fills(&self, s: &Entity, part: &str) -> bool {
+        if !crate::skills::new("pots") { return false; } let Some(p) = self.k.partner else { return false };
+        p.carry_food.as_ref().map_or(false, |f| f.parts() == [part.to_string()]) && apart(&p.pos, &s.pos) < apart(&self.k.me.pos, &s.pos)
+            && !self.stations().any(|o| o.id != s.id && apart(&p.pos, &o.pos) < apart(&p.pos, &s.pos) && self.held(o).zip(self.held(s)).map_or(false, |(a, b)| a.cook_step.is_some() && a.cook_step == b.cook_step && a.food.as_ref().map_or(true, |f| f.contents().is_empty()))) // he takes the one nearest to him
     }
     /// Half the job: when the partner is much closer to where this has to go (or we cannot get there at all), leave it on the way.
     fn hand_over(&mut self, value: f32, dest: &Entity, why: String) {
@@ -239,7 +266,7 @@ impl<'a> Brain<'a> {
             if self.mate_reaches(dest) && !self.avoid.failed.iter().any(|f| f.1 == Act::Throw) && self.best.as_ref().map_or(true, |b| value > b.0) { let to = if theirs < 9. { 0 } else { dest.id }; self.best = Some((value, Step { at: to, act: Act::Throw, why: why.replace("leave", "throw over"), handover: true })); }
             return;
         }
-        let Some(c) = self.free_counters().into_iter().filter(|c| mine.is_some() || self.mate_reaches(c)).filter(|c| mine.is_none() || apart(&c.pos, &dest.pos) + 1.5 < apart(&me.pos, &dest.pos)).min_by(|a, b| near(a).total_cmp(&near(b))) else { return };
+        let Some(c) = self.free_counters().into_iter().filter(|c| mine.is_some() || self.mate_gets(c)).filter(|c| mine.is_none() || apart(&c.pos, &dest.pos) + 1.5 < apart(&me.pos, &dest.pos)).min_by(|a, b| near(a).total_cmp(&near(b))) else { return };
         let before = self.best.as_ref().map(|b| b.0); self.offer(value, c.id, Act::Place, why);
         if self.best.as_ref().map(|b| b.0) != before { if let Some(b) = &mut self.best { b.1.handover = true; } }
     }
@@ -298,6 +325,17 @@ impl<'a> Brain<'a> {
     }
     fn plates(&self) -> usize { self.k.things.values().filter(|e| e.plate.is_some()).count() + self.k.things.values().filter_map(|e| e.clean).sum::<i32>().max(0) as usize }
 
+    /// The plate for this order stands on the partner's side. What is on it, lies over there or is on its way there need not be made again.
+    fn still_to_send(&mut self, o: &Order, needs: Vec<String>) -> Vec<String> {
+        if !crate::skills::new("sent") || self.k.partner.is_none() || !self.k.aboard.is_empty() || !self.stations().any(|s| s.serve) { return needs; }
+        let far: Vec<(&Entity, &Entity)> = self.stations().filter_map(|s| self.held(s).map(|i| (s, i))).filter(|(s, i)| !s.serve && !self.claimed.contains(&i.id) && self.way(s, false).is_none() && (conveyor(s) || self.mate_reaches(s))).collect();
+        let mut left = needs.clone();
+        let in_mates_hand = self.k.partner.filter(|p| p.carrying.is_some()).and_then(|p| p.carry_id).and_then(|i| self.thing(i)).filter(|i| i.plate.is_some());
+        let plate = far.iter().map(|x| x.1).chain(in_mates_hand).filter(|i| i.plate.is_some() && i.dirty.is_none() && (o.plate.is_none() || i.plate == o.plate)).filter_map(|i| { let have = i.food.as_ref().map(|f| f.parts()).unwrap_or_default(); if have.is_empty() { None } else { missing(&needs, &have).map(|m| (m.len(), i.id, m)) } }).min_by_key(|x| (x.0, x.1));
+        if let Some((_, id, m)) = plate { self.claimed.insert(id); left = m; }
+        for (_, i) in far { if !Self::is_food_item(i) { continue; } if let Some([p]) = i.food.as_ref().map(|f| f.parts()).as_deref() { if i.becomes.is_none() { if let Some(k) = left.iter().position(|l| l == p) { left.remove(k); self.claimed.insert(i.id); } } } }
+        left
+    }
     /// Every order with its needs and the plate it is being built on.
     fn wanted(&mut self) -> Vec<(usize, &'a Order, Option<(&'a Entity, Option<&'a Entity>)>, Vec<String>)> { // (rank, order, (plate, its station), missing)
         let mut out = vec![]; let me = self.k.me;
@@ -321,7 +359,7 @@ impl<'a> Brain<'a> {
                 let d = if in_hand || theirs { 0 } else { st.and_then(|s| self.walk(s)).unwrap_or(9999) };
                 if pick.as_ref().map_or(true, |b| (have.len(), std::cmp::Reverse((d, p.id))) > (b.0, std::cmp::Reverse((b.1, b.2.id)))) { pick = Some((have.len(), d, p, st, m)); }
             }
-            match pick { Some((_, _, p, st, m)) => { self.claimed.insert(p.id); out.push((n, o, Some((p, st)), m)); } None => out.push((n, o, None, needs)) }
+            match pick { Some((_, _, p, st, m)) => { self.claimed.insert(p.id); out.push((n, o, Some((p, st)), m)); } None => { let left = self.still_to_send(o, needs); if !left.is_empty() { out.push((n, o, None, left)); } } }
         }
         out
     }
@@ -336,11 +374,15 @@ impl<'a> Brain<'a> {
         for s in self.stations() { // work already lying in front of us
             if s.sink.unwrap_or(0) > 0 { let v = if self.plates() < 2 { 82. } else { 42. }; self.offer(v, s.id, Act::Use, "wash plates".into()); }
             if let Some(i) = self.held(s) {
-                if i.dirty.unwrap_or(0) > 0 && s.sink.is_none() { let v = if self.plates() < 2 { 80. } else { 41. }; self.offer(v, s.id, Act::Pick, "take dirty plates".into()); }
+                if i.dirty.unwrap_or(0) > 0 && s.sink.is_none() && (!crate::skills::new("nowhere") || self.leads(s, |d| d.sink.is_some())) { let v = if self.plates() < 2 { 80. } else { 41. }; self.offer(v, s.id, Act::Pick, "take dirty plates".into()); }
                 let spare = self.k.things.values().filter(|p| p.plate.is_some() && p.food.as_ref().map_or(true, |f| f.parts().is_empty())).count();
                 if self.orphan(i, i.food.as_ref()) && self.stations().any(|b| b.bin && self.can_reach(b)) { self.offer(if spare == 0 { 76. } else { 38. }, s.id, Act::Pick, "clear a plate nobody ordered".into()); }
-                if i.cook_step.is_some() && Self::spoiled(i.food.as_ref()) { self.offer(66., s.id, Act::Pick, "clear a spoiled bowl".into()); }
-                if i.cook_step.is_some() && s.id != i.id && i.food.as_ref().map_or(false, |f| f.state() == "Burnt") { self.offer(60., s.id, Act::Pick, "clear a burnt pot".into()); }
+                if i.cook_step.is_some() && Self::spoiled(i.food.as_ref()) && (!crate::skills::new("nowhere") || self.leads(s, |d| d.bin)) { self.offer(66., s.id, Act::Pick, "clear a spoiled bowl".into()); }
+                if self.wrong_mix(i, i.food.as_ref()) && self.stations().any(|b| b.bin && self.can_reach(b)) {
+                    if s.id != i.id { self.offer(64., s.id, Act::Pick, "clear a wrong mix".into()); }
+                    else if i.food.as_ref().map_or(false, |f| f.state() == "Cooked") { if let Some((c, _)) = self.lying(|c, p| p.plate.is_some() && !c.serve && p.dirty.unwrap_or(0) == 0 && p.food.as_ref().map_or(true, |f| f.parts().is_empty())).first() { self.offer(64., c.id, Act::Pick, "a plate for the wrong mix".into()); } }
+                }
+                if i.cook_step.is_some() && s.id != i.id && i.food.as_ref().map_or(false, |f| f.state() == "Burnt") { if !crate::skills::new("nowhere") || self.leads(s, |d| d.bin) { self.offer(60., s.id, Act::Pick, "clear a burnt pot".into()); } }
                 // nearly burning and nobody has plated it: lifting it off the heat stops it
                 else if i.cook_step.is_some() && s.heat.is_some() && s.id != i.id && i.cook_time > 0. && i.cook >= i.cook_time && self.burns_in(s, i) < 5. + 1.2 * self.avoid.care as f32 { self.offer(108., s.id, Act::Pick, "save food from burning".into()); }
             }
@@ -354,14 +396,18 @@ impl<'a> Brain<'a> {
             let Some(p) = i.food.as_ref().map(|f| f.parts()).filter(|p| p.len() == 1).map(|p| p[0].clone()) else { continue };
             if self.cooks_over_there(&p) && !self.stations().any(|a| self.k.aboard.contains(&a.id) && self.held(a).map_or(false, |x| Self::is_food_item(x) && x.food.as_ref().map_or(false, |f| f.parts() == [p.clone()]))) { self.offer(86., s.id, Act::Pick, format!("load {p} onto the raft to cook")); }
         } }
+        if self.ferry_here() && self.mate_cooks() && self.plates_over_there() < 2 {
+            if let Some((s, _)) = self.lying(|s, i| !s.ferry && (i.clean.unwrap_or(0) > 0 || i.plate.is_some() && i.dirty.is_none() && i.food.as_ref().map_or(true, |f| f.parts().is_empty()))).first() { self.offer(96., s.id, Act::Pick, "a clean plate for the other side".into()); } }
         for (n, o, plate, miss) in self.wanted() {
             let base = -(n as f32) * 9.; let name = short(&o.name);
             if miss.is_empty() {
                 if let Some((p, Some(st))) = plate {
                     if self.stations().any(|s| s.serve && self.way(s, false).is_some()) { if self.stations().any(|s| s.serve && self.can_reach(s) && !self.avoid.failed.contains(&(s.id, Act::Place))) { self.offer(base + 100., st.id, Act::Pick, format!("serve {name}")); } }
+                    // the way there opens and closes: cook on, and set out just before it opens
+                    else if let Some(t) = self.avoid.gate { if t <= 5. && !self.burns_here() { self.offer(base + 100., st.id, Act::Pick, format!("serve {name}")); } else if t >= 99. { self.offer(base + 58., st.id, Act::Pick, format!("serve {name}")); } }
                     // the hatch is on the partner's side: bring it to them, once
                     else if !self.k.aboard.contains(&st.id) && !self.deck().is_empty() { self.offer(base + 70., st.id, Act::Pick, format!("load {name} onto the raft")); }
-                    else if self.k.aboard.is_empty() && !self.avoid.items.contains(&p.id) && self.k.partner.map_or(false, |q| apart(&q.pos, &st.pos) > 3.) && self.stations().any(|s| s.serve && self.mate_reaches(s)) && self.free_counters().iter().any(|c| self.mate_reaches(c)) { self.offer(base + 70., st.id, Act::Pick, format!("bring you {name} to serve")); }
+                    else if self.k.aboard.is_empty() && !self.avoid.items.contains(&p.id) && self.k.partner.map_or(false, |q| apart(&q.pos, &st.pos) > 3.) && !st.ferry && self.stations().any(|s| s.serve && self.mate_reaches(s)) && self.free_counters().iter().any(|c| self.mate_gets(c)) { self.offer(if self.ferry_here() { 104. - n as f32 } else { base + 70. }, st.id, Act::Pick, format!("bring you {name} to serve")); }
                 }
                 continue;
             }
@@ -474,13 +520,19 @@ impl<'a> Brain<'a> {
         let Some((s, pot, miss, filled)) = open.into_iter().next() else { return }; self.claimed.insert(pot.id);
         // recipes with several ingredients: finish the pot that is begun before starting another, or the first ones cook alone and burn
         if filled == 0 && need.len() > 1 && self.k.things.values().any(|p| p.id != pot.id && p.cook_step.as_deref() == Some(step) && inside(p).map_or(false, |c| !c.is_empty() && missing(&need, &c).map_or(false, |m| !m.is_empty()))) { return; }
-        if miss.is_empty() || s.heat.is_none() { if s.heat.is_none() && self.stations().any(|h| !h.fire && h.heat.is_some() && h.heat == pot.needs && h.holds_id == Some(None) && self.can_reach(h)) { self.offer(base + 77., s.id, Act::Pick, format!("put {label} on the heat")); } return; }
-        for m in miss { if let Some(id) = self.source(&m) { self.offer(base + 78., id, Act::Pick, format!("{m} to cook for {name}")); } else { self.prepare(base + 70., &m, name); } }
+        if miss.is_empty() || s.heat.is_none() && !Self::half(pot) { if s.heat.is_none() && self.stations().any(|h| !h.fire && h.heat.is_some() && h.heat == pot.needs && h.holds_id == Some(None) && self.can_reach(h)) { self.offer(base + 77., s.id, Act::Pick, format!("put {label} on the heat")); } return; }
+        for m in if need.len() > 1 { self.still(miss) } else { miss } { if let Some(id) = self.source(&m) { self.offer(base + 78., id, Act::Pick, format!("{m} to cook for {name}")); } else { self.prepare(base + 70., &m, name); } }
     }
 
     /// What a mixing bowl holds, and whether it is mixed.
     fn bowl(i: &Entity) -> Option<(Vec<String>, bool)> { if i.plate.is_some() { return None; } let look = |f: &Food| match f { Food::Mix { mix: Some(m), of, cook: None, .. } => Some((of.iter().flat_map(|x| x.parts()).collect::<Vec<_>>(), m == "Mixed" && !of.is_empty())), _ => None };
         match &i.food { Some(Food::Mix { cook: Some(_), state: Some(st), of, .. }) if st == "Raw" && i.cook <= 0. && of.len() == 1 => look(&of[0]), Some(f) => look(f), None => None } }
+    /// Is it worth picking this up at all? Only if we can get to where it has to go, or bring it closer to a partner who can; otherwise it is just put down again.
+    fn leads(&self, s: &Entity, to: impl Fn(&Entity) -> bool) -> bool { !self.k.aboard.is_empty() || self.stations().any(|d| to(d) && !self.avoid.failed.contains(&(d.id, Act::Place)) && self.way(d, false).is_some()) || !self.mate_reaches(s) && self.stations().any(|d| to(d) && self.mate_reaches(d)) }
+    /// Cooked, but something is still missing: it would burn on the heat, so the rest goes in where it stands.
+    fn half(i: &Entity) -> bool { crate::skills::new("half") && i.food.as_ref().map_or(false, |f| f.state() == "Cooked" && !f.contents().is_empty()) }
+    /// Two dishes in one pot: nobody orders that, and the pot stays useless until it is emptied.
+    fn wrong_mix(&self, i: &Entity, food: Option<&Food>) -> bool { if !crate::skills::new("clash") || i.cook_step.is_none() || self.avoid.recipes.is_empty() { return false; } let Some(f) = food else { return false }; if f.state() == "Burnt" { return false; } let v = crate::game::inside(f); v.len() > 1 && !crate::game::fits(&self.avoid.recipes, &v) }
     /// Mixed for too long: only good for the bin.
     fn spoiled(f: Option<&Food>) -> bool { fn over(f: &Food) -> bool { match f { Food::Mix { mix: Some(m), of, .. } if m.starts_with("Over") && !of.is_empty() => true, Food::Mix { of, .. } => of.iter().any(over), _ => false } } f.map_or(false, over) }
     /// Batter: fill a bowl on the mixer, let it run, then on to the oven or the pan.
@@ -495,7 +547,7 @@ impl<'a> Brain<'a> {
             if there && s.heat.is_none() { self.offer(base + 85., s.id, Act::Pick, format!("bake {} for {name}", short(&batter[0]))); } return;
         }
         if !mixer(s) && miss.len() == need.len() { if self.stations().any(|m| mixer(m) && m.holds_id == Some(None) && self.can_reach(m)) { self.offer(base + 79., s.id, Act::Pick, format!("take the bowl to the mixer for {name}")); return; } }
-        for m in miss { if let Some(id) = self.source(&m) { self.offer(base + 78., id, Act::Pick, format!("{m} to mix for {name}")); } else { self.prepare(base + 70., &m, name); } }
+        for m in self.still(miss) { if let Some(id) = self.source(&m) { self.offer(base + 78., id, Act::Pick, format!("{m} to mix for {name}")); } else { self.prepare(base + 70., &m, name); } }
     }
     /// An empty pan or pot of this kind on the stove.
     fn empty_cooker(&self, step: &str) -> Option<&'a Entity> { self.lying(|s, i| s.heat.is_some() && i.cook_step.as_deref() == Some(step) && Self::bowl(i).is_none() && i.food.as_ref().map_or(true, |f| f.contents().is_empty())).first().map(|x| x.0) }
@@ -505,7 +557,8 @@ impl<'a> Brain<'a> {
         let parts = food.map(|f| f.parts()).unwrap_or_default(); let wanted = self.wanted();
         let for_stove = Self::is_food_item(&item) && parts.len() == 1 && self.cooks_over_there(&parts[0]); let keep_off = !for_stove && (self.crowded() || Self::is_food_item(&item) && parts.len() == 1 && self.has_aboard(&parts[0]));
         if for_stove { for c in self.deck() { self.offer(120., c.id, Act::Place, format!("load {what} onto the raft")); } }
-        if item.dirty.is_some() { for s in self.stations().filter(|s| s.sink.is_some()) { self.offer(90., s.id, Act::Place, "dirty plates to the sink".into()); } }
+        if item.dirty.is_some() { for s in self.stations().filter(|s| s.sink.is_some()) { self.offer(90., s.id, Act::Place, "dirty plates to the sink".into()); }
+            if self.best.is_none() && crate::skills::new("nowhere") && !self.stations().any(|s| s.sink.is_some() && self.way(s, false).is_some()) { if let Some(s) = self.stations().find(|s| s.sink.is_some() && self.mate_reaches(s)) { self.hand_over(80., s, "leave dirty plates for you to wash".into()); } } }
         else if item.plate.is_some() {
             // this plate serves any order it fits, not only the one it was counted for: otherwise he picks it up for one and drops it for another
             for (n, o, plate, _) in &wanted {
@@ -514,11 +567,15 @@ impl<'a> Brain<'a> {
                 if !miss.is_empty() && !parts.is_empty() && self.k.orders.iter().filter_map(|x| x.food.as_ref()).any(|f| missing(&f.parts(), &parts).map_or(false, |l| l.is_empty())) { continue; } // finished for another order
                 let base = -(*n as f32) * 9.; let name = short(&o.name);
                 if miss.is_empty() { for s in self.stations().filter(|s| s.serve) { self.offer(base + 100., s.id, Act::Place, format!("serve {name}")); }
-                    if !self.stations().any(|s| s.serve && self.way(s, false).is_some()) { if let Some(h) = self.stations().find(|s| s.serve) { self.hand_over(base + 90., h, format!("leave {name} for you to serve")); } } }
+                    if !self.stations().any(|s| s.serve && self.way(s, false).is_some()) { if let (Some(h), Some(t)) = (self.stations().find(|s| s.serve), self.avoid.gate) { if (t <= 7. || t >= 99.) && !self.burns_here() && !self.avoid.failed.contains(&(h.id, Act::Place)) { let v = base + 100.; if self.best.as_ref().map_or(true, |b| v > b.0) { self.best = Some((v, Step { at: h.id, act: Act::Place, why: format!("serve {name}"), handover: false })); } } }
+                        else if let Some(h) = self.stations().find(|s| s.serve) { self.hand_over(base + 90., h, format!("leave {name} for you to serve")); } } }
                 for m in &miss { if !parts.is_empty() { for d in self.k.things.values().filter(|d| d.adds.as_ref() == Some(m)) { self.offer(base + 88., d.id, Act::Place, format!("{m} onto the plate")); } }
                     if Self::cooked_need(o, m).is_some() { for (s, p) in self.lying(|_, i| i.cook_step.is_some()) { if p.food.as_ref().map_or(false, |f| f.parts() == [m.clone()]) { self.offer(base + 90., s.id, Act::Place, format!("{m} onto the plate")); } } } }
             }
+            if parts.is_empty() && self.mate_cooks() && self.plates_over_there() < 2 { for c in self.free_counters().into_iter().filter(|c| c.ferry) { self.offer(88., c.id, Act::Place, "send a clean plate over".into()); } }
+            if parts.is_empty() { for (s, i) in self.lying(|s, i| s.id == i.id && i.food.as_ref().map_or(false, |f| f.state() == "Cooked")) { if self.wrong_mix(i, i.food.as_ref()) { self.offer(62., s.id, Act::Place, "take out the wrong mix".into()); } } }
             if self.orphan(&item, food) { for s in self.stations().filter(|s| s.bin) { self.offer(85., s.id, Act::Place, "empty the plate".into()); } }
+        } else if self.wrong_mix(&item, food) { for s in self.stations().filter(|s| s.bin) { self.offer(90., s.id, Act::Place, "throw out the wrong mix".into()); }
         } else if item.cook_step.is_some() && Self::spoiled(food) { for s in self.stations().filter(|s| s.bin) { self.offer(90., s.id, Act::Place, "throw out the spoiled batter".into()); }
         } else if let Some((c, mixed)) = Self::bowl(&Entity { food: me.carry_food.clone(), ..item.clone() }) { // a mixing bowl
             if !mixed { for s in self.stations().filter(|s| mixer(s) && s.holds_id == Some(None)) { self.offer(86., s.id, Act::Place, "bowl to the mixer".into()); } }
@@ -541,16 +598,17 @@ impl<'a> Brain<'a> {
                     if let (Some((_, Some(st))), true) = (plate, miss.contains(&parts[0])) { self.offer(base + 80., st.id, Act::Place, format!("{what} onto the plate for {name}")); self.hand_over(base + 76., st, format!("leave {what} for you to plate")); }
                     for m in miss { if let Some((step, of)) = Self::cooked_need(o, m) {
                         if let [Food::Mix { mix: Some(_), of: inner, .. }] = &of[..] { let need: Vec<String> = inner.iter().flat_map(|f| f.parts()).collect();
-                            for (s, p) in self.lying(|_, i| Self::bowl(i).map_or(false, |b| !b.1)) { let c = Self::bowl(p).unwrap().0; if missing(&need, &c).map_or(false, |l| l.contains(&parts[0])) { self.offer(base + 84. + c.len() as f32 + if mixer(s) { 3. } else { 0. }, s.id, Act::Place, format!("mix {what} for {name}")); } } continue; }
+                            for (s, p) in self.lying(|_, i| Self::bowl(i).map_or(false, |b| if crate::skills::new("bowls") { !Self::spoiled(i.food.as_ref()) } else { !b.1 })) { let c = self.soon(s, Self::bowl(p).unwrap().0, &need); if missing(&need, &c).map_or(false, |l| l.contains(&parts[0])) { self.offer(base + 84. + c.len() as f32 + if mixer(s) { 3. } else { 0. }, s.id, Act::Place, format!("mix {what} for {name}")); } } continue; }
                         let need: Vec<String> = of.iter().flat_map(|f| f.parts()).collect();
                         // pots on the partner's side
                         for (s, p) in self.stations().filter(|s| s.heat.is_some()).filter_map(|s| self.held(s).map(|p| (s, p))).filter(|(_, p)| p.cook_step.as_deref() == Some(&step)).collect::<Vec<_>>() {
                             let c: Vec<String> = p.food.as_ref().map(|f| f.contents().iter().flat_map(|x| x.parts()).collect()).unwrap_or_default();
                             if missing(&need, &c).map_or(false, |l| l.contains(&parts[0])) { self.hand_over(base + 78., s, format!("leave {what} for you to cook")); }
                         }
-                        for (s, p) in self.lying(|s, i| s.heat.is_some() && i.cook_step.as_deref() == Some(&step)) {
+                        for (s, p) in self.lying(|s, i| (s.heat.is_some() || Self::half(i)) && i.cook_step.as_deref() == Some(&step)) {
                             let c = p.food.as_ref().map(|f| if f.state() == "Burnt" { vec!["!".into()] } else { f.contents().iter().flat_map(|x| x.parts()).collect() }).unwrap_or_default();
-                            if missing(&need, &c).map_or(false, |l| l.contains(&parts[0])) { self.offer(base + 84. + c.len() as f32, s.id, Act::Place, format!("cook {what} for {name}")); }
+                            let c = if need.len() > 1 { self.soon(s, c, &need) } else { c };
+                            if missing(&need, &c).map_or(false, |l| l.contains(&parts[0])) { self.offer(base + 84. + c.len() as f32 - if self.mate_fills(s, &parts[0]) { 12. } else { 0. }, s.id, Act::Place, format!("cook {what} for {name}")); }
                         }
                     } }
                 }
@@ -563,7 +621,7 @@ impl<'a> Brain<'a> {
         }
         if self.best.is_none() && self.in_the_way && !self.avoid.impatient { return; } // wait for the partner to step aside
         // nothing useful to do with it: put it down somewhere, or throw it away if there is no room
-        if self.best.is_none() { for s in self.free_counters() { if keep_off && self.k.aboard.contains(&s.id) { continue; } if self.k.partner.map_or(true, |p| apart(&p.pos, &s.pos) > 1.3) { self.offer(20., s.id, Act::Place, format!("put {what} down")); } } }
+        if self.best.is_none() { for s in self.free_counters() { if s.ferry || keep_off && self.k.aboard.contains(&s.id) { continue; } if self.k.partner.map_or(true, |p| apart(&p.pos, &s.pos) > 1.3) { self.offer(20., s.id, Act::Place, format!("put {what} down")); } } }
         if self.best.is_none() && Self::is_food_item(&item) { for s in self.stations().filter(|s| s.bin) { self.offer(5., s.id, Act::Place, format!("throw away {what}")); } }
     }
 }
@@ -595,6 +653,13 @@ mod tests {
 
     #[test] fn starts_the_slow_part_first() { assert_eq!(step(&room(vec![], json!({})), &Avoid::default()), (2, Act::Pick)); }
     #[test] fn rice_goes_into_the_pot() { assert_eq!(step(&room(vec![json!({"id": 80, "name": "Rice", "pos": [0,0,0], "food": "Rice"})], json!({"carrying": "Rice", "carry_id": 80, "carry_food": "Rice"})), &Avoid::default()), (5, Act::Place)); }
+    #[test] fn leaves_the_near_pot_to_the_partner() {
+        let mut v = vec![json!({"id": 12, "name": "hob 2", "pos": [6.0,0,0], "heat": "Hob", "holds_id": 51}), json!({"id": 51, "name": "utensil_pot_02", "pos": [6.0,0.5,0], "cook": 0, "cook_step": "Pot", "cook_time": 12, "needs": "Hob", "room": 1, "food": {"cook": "Pot", "state": "Raw", "of": []}})];
+        v.push(json!({"id": 80, "name": "Rice", "pos": [0,0,0], "food": "Rice"})); let t = room(v, json!({"carrying": "Rice", "carry_id": 80, "carry_food": "Rice"})); assert_eq!(step(&t, &Avoid::default()), (5, Act::Place));
+        let mate: Chef = serde_json::from_value(json!({"player": "One", "pos": [3.6,0,1.2], "facing": [0,0,1], "active": true, "respawning": false, "carrying": "Rice", "carry_id": 81, "carry_food": "Rice"})).unwrap();
+        let k = Kitchen { things: &t.things, orders: &t.orders, me: &t.me, partner: Some(&mate), nav: &t.nav, aboard: &HashSet::new() }; assert_eq!(decide(&k, &Avoid::default()).unwrap().at, 12);
+        let idle: Chef = serde_json::from_value(json!({"player": "One", "pos": [3.6,0,1.2], "facing": [0,0,1], "active": true, "respawning": false, "carrying": null})).unwrap(); let k = Kitchen { things: &t.things, orders: &t.orders, me: &t.me, partner: Some(&idle), nav: &t.nav, aboard: &HashSet::new() }; assert_eq!(decide(&k, &Avoid::default()).unwrap().at, 5);
+    }
     #[test] fn while_it_cooks_do_the_rest() { let t = room(vec![pot(json!({"cook": "Pot", "state": "Raw", "of": ["Rice"]}), 3.)], json!({})); assert_eq!(step(&t, &Avoid::default()), (3, Act::Pick)); }
     #[test] fn raw_cucumber_goes_to_the_board() { assert_eq!(step(&room(vec![json!({"id": 80, "name": "Cucumber", "pos": [0,0,0], "becomes": "Cucumber"})], json!({"carrying": "Cucumber", "carry_id": 80})), &Avoid::default()), (4, Act::Place)); }
     #[test] fn chops_what_is_on_the_board() { let t = room(vec![pot(json!({"cook": "Pot", "state": "Raw", "of": ["Rice"]}), 3.), json!({"id": 4, "name": "board", "pos": [3.6,0,0], "chop_board": true, "holds_id": 80}), json!({"id": 80, "name": "Cucumber", "pos": [3.6,0.5,0], "becomes": "Cucumber", "chop": 0}), json!({"id": 70, "name": "plate", "pos": [1.2,0.5,3.6], "plate": "Plate", "food": {"of": ["Seaweed"]}})], json!({})); assert_eq!(step(&t, &Avoid::default()), (4, Act::Use)); }
@@ -604,6 +669,12 @@ mod tests {
         assert_eq!(step(&room(vec![json!({"id": 70, "name": "plate", "pos": [1.2,0.5,3.6], "plate": "Plate", "food": done})], json!({})), &Avoid::default()), (7, Act::Pick));
         assert_eq!(step(&room(vec![json!({"id": 7, "name": "countertop", "pos": [1.2,0,3.6], "holds_id": null})], json!({"carrying": "plate", "carry_id": 70, "carry_food": done})), &Avoid::default()), (6, Act::Place)); }
     #[test] fn washes_when_out_of_plates() { let t = room(vec![json!({"id": 7, "name": "countertop", "pos": [1.2,0,3.6], "holds_id": null}), json!({"id": 70, "name": "x", "pos": [9,0,9]}), json!({"id": 10, "name": "return", "pos": [4.8,0,3.6], "holds_id": 90}), json!({"id": 90, "name": "DirtyPlateStack", "pos": [4.8,0.5,3.6], "dirty": 2})], json!({})); assert_eq!(step(&t, &Avoid::default()), (10, Act::Pick)); }
+    #[test] fn empties_a_wrong_mix() { let wrong = json!({"cook": "Pot", "state": "Cooked", "of": ["Noodles", "Meat", "Prawn"]}); let bin = || json!({"id": 11, "name": "Bin 1", "pos": [0,0,3.6], "bin": true, "holds_id": null}); let rec: Vec<Vec<String>> = vec![vec!["Noodles".into(), "Meat".into()], vec!["Noodles".into(), "Prawn".into()]];
+        let a = Avoid { recipes: rec.clone(), ..Default::default() }; let pot = |f: &Value, name: &str| json!({"id": 50, "name": name, "pos": [4.8,0.5,0], "cook": 13, "cook_step": "Pot", "cook_time": 12, "needs": "Hob", "room": 4, "food": f});
+        let has = |t: &T, a: &Avoid, w: &str| choices(&Kitchen { things: &t.things, orders: &t.orders, me: &t.me, partner: None, nav: &t.nav, aboard: &HashSet::new() }, &Avoid { lead: true, recipes: a.recipes.clone(), ..Default::default() }).iter().any(|s| s.why == w);
+        let t = room(vec![pot(&wrong, "pot"), bin()], json!({})); assert!(has(&t, &a, "clear a wrong mix")); assert!(!has(&t, &Avoid::default(), "clear a wrong mix"));
+        let ok = room(vec![pot(&json!({"cook": "Pot", "state": "Raw", "of": ["Noodles", "Meat"]}), "pot"), bin()], json!({})); assert!(!has(&ok, &a, "clear a wrong mix"));
+        let t = room(vec![bin()], json!({"carrying": "pot", "carry_id": 50, "carry_food": wrong})); assert_eq!(step(&t, &a), (11, Act::Place)); }
     #[test] fn burnt_food_is_thrown_out() { let t = room(vec![json!({"id": 11, "name": "Bin 1", "pos": [0,0,3.6], "bin": true, "holds_id": null})], json!({"carrying": "utensil_pot_01", "carry_id": 50, "carry_food": {"cook": "Pot", "state": "Burnt", "of": ["Rice"]}})); assert_eq!(step(&t, &Avoid::default()), (11, Act::Place)); }
     fn chef(pos: Value, more: Value) -> Chef { let mut c = json!({"player": "One", "pos": pos, "active": true, "carrying": null}); for (k, v) in more.as_object().unwrap() { c[k] = v.clone(); } serde_json::from_value(c).unwrap() }
     fn with(t: &T, p: &Chef) -> Step { decide(&Kitchen { things: &t.things, orders: &t.orders, me: &t.me, partner: Some(p), nav: &t.nav, aboard: &HashSet::new() }, &Avoid::default()).expect("a step") }
@@ -611,12 +682,44 @@ mod tests {
     fn split(mut t: T) -> T { t.nav.rows = ["###########", "###########", "......#....", "......#....", "......#....", "###########", "###########"].iter().map(|s| s.to_string()).collect(); t.me.pos = [1.2, 0., 1.8]; t }
     #[test] fn hands_over_what_he_cannot_finish() { let t = split(room(vec![json!({"id": 8, "name": "countertop", "pos": [3.0,0,3.6], "holds_id": null}), json!({"id": 80, "name": "Rice", "pos": [0,0,0], "food": "Rice"})], json!({"carrying": "Rice", "carry_id": 80, "carry_food": "Rice"})));
         let s = with(&t, &chef(json!([4.8, 0, 1.8]), json!({}))); assert_eq!((s.at, s.act, s.handover), (8, Act::Place, true)); }
+    #[test] fn leaves_dirty_plates_while_the_sink_is_shut() { // it just failed to get to the sink: picking the plates up again only means putting them down again
+        let t = room(vec![json!({"id": 10, "name": "return", "pos": [4.8,0,3.6], "holds_id": 90}), json!({"id": 90, "name": "DirtyPlateStack", "pos": [4.8,0.5,3.6], "dirty": 2})], json!({})); let takes = |a: Avoid| choices(&Kitchen { things: &t.things, orders: &t.orders, me: &t.me, partner: None, nav: &t.nav, aboard: &HashSet::new() }, &Avoid { lead: true, ..a }).iter().any(|s| s.at == 10);
+        assert!(takes(Avoid::default())); assert!(!takes(Avoid { failed: [(9, Act::Place)].into_iter().collect(), ..Default::default() }));
+    }
+    #[test] fn sends_only_what_is_still_missing() { // the plate is over there and has its peach: orange next, not a second peach
+        let order = json!({"name": "Fruit", "plate": "Plate", "food": {"of": ["Peach", "Orange"]}}); let away = |id: u32| json!({"id": id, "name": "x", "pos": [9,0,9]});
+        let go = |on_plate: Value, riding: bool| { let mut t = split(room(vec![json!({"id": 1, "name": "crate", "pos": [0,0,0], "gives": "Peach", "gives_raw": "Peach", "holds_id": null}), json!({"id": 2, "name": "crate", "pos": [1.2,0,0], "gives": "Orange", "gives_raw": "Orange", "holds_id": null}), away(3), away(9), away(6),
+                json!({"id": 6, "name": "hatch", "pos": [3.6,0,3.6], "serve": true, "holds_id": null}), json!({"id": 7, "name": "countertop", "pos": [4.8,0,3.6], "holds_id": 70}), json!({"id": 70, "name": "plate", "pos": [4.8,0.5,3.6], "plate": "Plate", "food": {"of": on_plate}}), json!({"id": 8, "name": "countertop", "pos": [3.0,0,3.6], "holds_id": null}),
+                json!({"id": 10, "name": "ConveyorStation", "pos": [6.0,0,1.8], "holds_id": if riding { json!(81) } else { Value::Null }}), json!({"id": 81, "name": "Peach", "pos": [6.0,0.5,1.8], "food": "Peach"})], json!({})));
+            t.orders = vec![serde_json::from_value(order.clone()).unwrap()]; let p = chef(json!([4.8, 0, 1.8]), json!({})); decide(&Kitchen { things: &t.things, orders: &t.orders, me: &t.me, partner: Some(&p), nav: &t.nav, aboard: &HashSet::new() }, &Avoid::default()).map(|s| (s.at, s.act)) };
+        assert_eq!(go(json!(["Orange"]), false), Some((1, Act::Pick))); assert_eq!(go(json!(["Peach"]), false), Some((2, Act::Pick))); assert_eq!(go(json!([]), true), Some((2, Act::Pick))); // on the plate, or on its way there
+    }
+    #[test] fn waits_for_the_way_to_open() {
+        let done = json!({"of": ["Cucumber", cooked(), "Seaweed"]}); let hatch = json!({"id": 6, "name": "hatch", "pos": [4.8,0,3.6], "serve": true, "holds_id": null}); let away = |id: u32| json!({"id": id, "name": "x", "pos": [9,0,9]});
+        let shelf = json!({"id": 7, "name": "countertop", "pos": [0,0,3.6], "holds_id": null}); let t = split(room(vec![hatch.clone(), away(10), away(9), away(8), shelf], json!({"carrying": "plate", "carry_id": 70, "carry_food": done})));
+        let at = |t: &T, g: f32| { let k = Kitchen { things: &t.things, orders: &t.orders, me: &t.me, partner: None, nav: &t.nav, aboard: &HashSet::new() }; decide(&k, &Avoid { gate: Some(g), ..Default::default() }).map(|s| (s.at, s.act)) };
+        assert_eq!(at(&t, 3.), Some((6, Act::Place))); assert_eq!(at(&t, 99.), Some((6, Act::Place))); assert_eq!(at(&t, 12.), Some((7, Act::Place))); // 12 seconds are too long to stand there with a plate
+        let plate = json!({"id": 70, "name": "plate", "pos": [0,0.5,3.6], "plate": "Plate", "food": done}); let shelf = json!({"id": 7, "name": "countertop", "pos": [0,0,3.6], "holds_id": 70}); let t = split(room(vec![hatch, away(10), away(9), away(8), shelf, plate], json!({})));
+        assert_eq!(at(&t, 4.), Some((7, Act::Pick))); assert_ne!(at(&t, 12.), Some((7, Act::Pick)));
+    }
+    #[test] fn sends_full_plates_over_on_the_ferry() {
+        let done = json!({"of": ["Cucumber", cooked(), "Seaweed"]}); let hatch = json!({"id": 6, "name": "hatch", "pos": [4.8,0,3.6], "serve": true, "holds_id": null}); let away = |id: u32| json!({"id": id, "name": "x", "pos": [9,0,9]});
+        let ferry = |f: bool| json!({"id": 8, "name": "countertop", "pos": [1.2,0,3.6], "holds_id": null, "ferry": f}); let mate = chef(json!([4.8, 0, 1.8]), json!({}));
+        let hands = json!({"carrying": "plate", "carry_id": 70, "carry_food": done}); let shelf = json!({"id": 7, "name": "countertop", "pos": [0,0,3.6], "holds_id": null});
+        let t = split(room(vec![hatch.clone(), away(10), away(9), shelf, ferry(true)], hands)); let s = with(&t, &mate); assert_eq!((s.at, s.act, s.handover), (8, Act::Place, true)); // onto the ferry, not the shelf
+        let plate = json!({"id": 70, "name": "plate", "pos": [0,0.5,3.6], "plate": "Plate", "food": done}); let shelf = json!({"id": 7, "name": "countertop", "pos": [0,0,3.6], "holds_id": 70});
+        let t = split(room(vec![hatch, away(10), away(9), shelf, plate, ferry(true)], json!({}))); assert_eq!((with(&t, &mate).at, with(&t, &mate).act), (7, Act::Pick)); // and he goes for the plate as soon as it is here
+        let t = split(room(vec![away(10), away(9), away(11), json!({"id": 7, "name": "countertop", "pos": [0,0,3.6], "holds_id": null}), ferry(true), json!({"id": 80, "name": "Cucumber", "pos": [0,0,0], "food": "Tomato"})], json!({"carrying": "Tomato", "carry_id": 80, "carry_food": "Tomato"}))); assert_ne!(with(&t, &mate).at, 8); // nothing else is left on it
+    }
     #[test] fn does_the_whole_job_when_he_is_closer() { let t = room(vec![json!({"id": 80, "name": "Rice", "pos": [0,0,0], "food": "Rice"})], json!({"carrying": "Rice", "carry_id": 80, "carry_food": "Rice"}));
         let s = with(&t, &chef(json!([0, 0, 1.8]), json!({}))); assert_eq!((s.at, s.handover), (5, false)); }
     #[test] fn does_not_repeat_a_handover() { let t = split(room(vec![json!({"id": 8, "name": "countertop", "pos": [2.4,0,3.6], "holds_id": 80}), json!({"id": 80, "name": "Rice", "pos": [2.4,0.5,3.6], "food": "Rice"})], json!({})));
         assert_ne!(with(&t, &chef(json!([4.8, 0, 1.8]), json!({}))).at, 2); }
     #[test] fn counts_what_you_carry() { let done = json!({"of": ["Cucumber", cooked(), "Seaweed"]}); let t = room(vec![json!({"id": 7, "name": "countertop", "pos": [1.2,0,3.6], "holds_id": null})], json!({}));
         let p = chef(json!([1.2, 0, 1.8]), json!({"carrying": "plate", "carry_id": 70, "carry_food": done})); assert!(decide(&Kitchen { things: &t.things, orders: &t.orders, me: &t.me, partner: Some(&p), nav: &t.nav, aboard: &HashSet::new() }, &Avoid::default()).map_or(true, |s| s.why.contains("ahead"))); }
+    #[test] fn sets_out_for_a_busy_sink_far_away() { let things = || vec![json!({"id": 80, "name": "DirtyPlateStack", "pos": [0,0,0], "dirty": 1})]; let t = |x: f32| room(things(), json!({"pos": [x, 0, 1.8], "carrying": "DirtyPlateStack", "carry_id": 80}));
+        let p = chef(json!([3.6, 0, 2.4]), json!({})); let go = |t: &T| decide(&Kitchen { things: &t.things, orders: &t.orders, me: &t.me, partner: Some(&p), nav: &t.nav, aboard: &HashSet::new() }, &Avoid::default()).map(|s| s.at);
+        assert_eq!(go(&t(-0.6)), Some(9)); assert_eq!(go(&t(1.8)), None); } // close by he waits for his turn
     #[test] fn waits_at_a_busy_hatch() { let done = json!({"of": ["Cucumber", cooked(), "Seaweed"]}); let t = room(vec![json!({"id": 7, "name": "countertop", "pos": [1.2,0,3.6], "holds_id": null}), json!({"id": 6, "name": "hatch", "pos": [2.4,0,3.6], "serve": true, "holds_id": null}), json!({"id": 8, "name": "countertop", "pos": [0,0,3.6], "holds_id": null})], json!({"pos": [0, 0, 1.8], "carrying": "plate", "carry_id": 70, "carry_food": done}));
         let p = chef(json!([2.4, 0, 2.4]), json!({})); let k = Kitchen { things: &t.things, orders: &t.orders, me: &t.me, partner: Some(&p), nav: &t.nav, aboard: &HashSet::new() };
         assert!(decide(&k, &Avoid::default()).is_none()); assert_eq!(decide(&k, &Avoid { impatient: true, ..Default::default() }).unwrap().act, Act::Place); }
@@ -703,6 +806,10 @@ mod tests {
             json!({"id": 9, "name": "hob", "pos": [3.6,0,3.6], "heat": "Hob", "holds_id": 51}), json!({"id": 51, "name": "utensil_pot_02", "pos": [3.6,0.5,3.6], "cook": 0, "cook_step": "Pot", "cook_time": 12, "needs": "Hob", "room": 2, "food": {"cook": "Pot", "state": "Raw", "of": []}})], json!({}));
         t.orders = vec![serde_json::from_value(choc.clone()).unwrap(), serde_json::from_value(choc).unwrap()]; let k = Kitchen { things: &t.things, orders: &t.orders, me: &t.me, partner: None, nav: &t.nav, aboard: &HashSet::new() };
         assert_eq!(step(&t, &Avoid::default()), (2, Act::Pick)); assert!(choices(&k, &Avoid { lead: true, ..Default::default() }).iter().all(|s| s.at != 1)); }
+    #[test] fn partners_egg_goes_elsewhere() { // this bowl has its egg; the partner's egg is for another one, so the flour in hand still belongs here
+        let mut t = room(vec![json!({"id": 9, "name": "workstation_mixer_01", "pos": [3.6,0,3.6], "holds_id": 90}), json!({"id": 90, "name": "utensil_mixer_01", "pos": [3.6,0.6,3.6], "cook_step": "Tin", "cook_time": 10, "needs": "Oven", "room": 4, "food": {"mix": "Unmixed", "of": ["Egg"]}}), json!({"id": 80, "name": "Flour", "pos": [0,0,0], "food": "Flour"})], json!({"carrying": "Flour", "carry_id": 80, "carry_food": "Flour"}));
+        t.orders = vec![serde_json::from_value(json!({"name": "Cake", "plate": "Plate", "food": {"cook": "Tin", "state": "Cooked", "of": [{"mix": "Mixed", "of": ["Flour", "Egg"]}]}})).unwrap()];
+        let p = chef(json!([4.8, 0, 2.4]), json!({"carrying": "Egg", "carry_id": 81, "carry_food": "Egg"})); let s = decide(&Kitchen { things: &t.things, orders: &t.orders, me: &t.me, partner: Some(&p), nav: &t.nav, aboard: &HashSet::new() }, &Avoid { impatient: true, ..Default::default() }).unwrap(); assert_eq!((s.at, s.act), (9, Act::Place), "{}", s.why); }
     #[test] fn bakes_a_cake() { let gone = |i: u32| json!({"id": i, "name": "x", "pos": [30,0,9]}); let batter = |state: &str, of: Value| json!({"mix": state, "of": of});
         let go = |bowl_at: u32, bowl: Value, me: Value, tin: bool| { let at = |id: u32, name: &str, x: f32, z: f32, heat: Option<&str>| { let mut v = json!({"id": id, "name": name, "pos": [x,0,z], "holds_id": if id == bowl_at { json!(50) } else { Value::Null }}); if let Some(h) = heat { v["heat"] = json!(h); } v };
             let mut t = room(vec![json!({"id": 1, "name": "crate", "pos": [0,0,0], "gives": "Egg", "gives_raw": "Egg", "holds_id": null}), json!({"id": 2, "name": "crate", "pos": [1.2,0,0], "gives": "Flour", "gives_raw": "Flour", "holds_id": null}), gone(3), at(5, "Oven", 4.8, 0., Some("Oven")), at(9, "workstation_mixer_01", 3.6, 3.6, None), gone(10),
@@ -713,6 +820,9 @@ mod tests {
         assert_eq!(go(0, batter("Unmixed", json!([])), json!({"carrying": "utensil_mixer_01", "carry_id": 50, "carry_food": batter("Unmixed", json!([]))}), true), (9, Act::Place));
         assert!([1, 2].contains(&go(9, batter("Unmixed", json!([])), json!({}), true).0)); assert_eq!(go(9, batter("Unmixed", json!(["Egg"])), json!({}), true), (2, Act::Pick)); // the rest of the ingredients
         assert_eq!(go(9, batter("Unmixed", json!(["Flour"])), json!({"carrying": "Egg", "carry_id": 80, "carry_food": "Egg"}), true), (9, Act::Place));
+        // one that already went round with part of the batter takes the rest; a spoiled one does not
+        let hand = json!({"carrying": "Egg", "carry_id": 80, "carry_food": "Egg"}); assert_eq!(go(9, batter("Mixed", json!(["Flour"])), hand.clone(), true), (9, Act::Place));
+        assert_eq!(go(9, json!({"cook": "Tin", "state": "Raw", "of": [batter("Mixed", json!(["Flour"]))]}), hand.clone(), true), (9, Act::Place)); assert_ne!(go(9, batter("OverMixed", json!(["Flour"])), hand, true).0, 9);
         let mixed = batter("Mixed", json!(["Flour", "Egg"])); assert_eq!(go(9, mixed.clone(), json!({}), true), (9, Act::Pick)); let held = json!({"carrying": "utensil_mixer_01", "carry_id": 50, "carry_food": mixed});
         assert_eq!(go(0, mixed.clone(), held.clone(), true), (5, Act::Place)); assert_eq!(go(0, mixed, held, false), (8, Act::Place)); } // oven for a cake, pan for a pancake
     #[test] fn chops_ahead_while_the_raft_is_away() { // we stand on the right with crate and board; the raft (terminal 60, counter 8) lies on the left

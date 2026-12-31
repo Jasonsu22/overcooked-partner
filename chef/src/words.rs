@@ -10,12 +10,17 @@ pub enum Heard { Stop, Resume, Do(Vec<Task>), /// "No, the fish": drop what he i
 
 /// (part of the game's own item name, words people say). Longer words first where they overlap.
 const ITEMS: &[(&str, &[&str])] = &[
-    ("cucumber", &["cucumber", "黄瓜", "青瓜"]), ("rice", &["rice", "米饭", "大米", "米"]), ("prawn", &["prawn", "shrimp", "虾"]),
+    ("tortilla", &["tortilla", "饼皮", "卷饼皮", "玉米饼"]), ("corn", &["corn", "玉米"]), ("cucumber", &["cucumber", "黄瓜", "青瓜"]), ("rice", &["rice", "米饭", "大米", "米"]), ("prawn", &["prawn", "shrimp", "虾"]),
     ("seaweed", &["seaweed", "nori", "海苔", "紫菜", "海带"]), ("fish", &["fish", "鱼"]), ("lettuce", &["lettuce", "生菜"]), ("tomato", &["tomato", "番茄", "西红柿"]),
     ("onion", &["onion", "洋葱"]), ("mushroom", &["mushroom", "蘑菇"]), ("potato", &["potato", "土豆", "地图", "马铃薯"]), ("carrot", &["carrot", "胡萝卜"]), ("cheese", &["cheese", "芝士", "奶酪"]),
     ("egg", &["egg", "鸡蛋"]), ("chicken", &["chicken", "鸡肉", "肌肉", "机肉", "鸡腿"]), ("meat", &["meat", "beef", "牛肉", "肉"]), ("bun", &["bun", "bread", "面包"]), ("flour", &["flour", "面粉"]),
     ("pasta", &["pasta", "noodle", "意面", "面条"]), ("plate", &["plate", "dish", "盘子", "碟子"]),
+    ("grape", &["grape", "葡萄"]), ("peach", &["peach", "桃子", "桃"]), ("orange", &["orange", "橙子", "橘子", "桔子"]), ("strawberr", &["strawberry", "strawberries", "草莓"]), ("melon", &["watermelon", "melon", "西瓜"]), ("driedfruit", &["dried fruit", "干果", "果干"]),
+    ("bokchoy", &["bok choy", "bokchoy", "白菜", "青菜"]), ("pepperoni", &["pepperoni", "sausage", "香肠", "辣肠"]), ("dough", &["dough", "面团"]),
+    ("chocolate", &["chocolate", "巧克力"]), ("honeycomb", &["honeycomb", "honey", "蜂蜜"]), ("marshmallow", &["marshmallow", "棉花糖"]), ("milk", &["milk", "牛奶"]), ("vanilla", &["vanilla", "香草"]), ("icecube", &["ice cube", "ice", "冰块"]),
 ];
+/// Dishes by their kind; the first match counts.
+const DISHES: &[(&str, &str)] = &[("fruitplatter", "水果拼盘"), ("hotpot", "火锅"), ("burrito", "卷饼"), ("pancake", "松饼"), ("cake", "蛋糕"), ("pudding", "布丁"), ("pizza", "披萨"), ("steamedspecial", "蒸点"), ("pasta_", "意面"), ("nuggets", "鸡块薯条"), ("moonpie", "月饼"), ("hotdog_", "热狗"), ("salad_", "沙拉"), ("float_", "冰淇淋汽水"), ("hotchocolate", "热巧克力")];
 const VERBS: &[&str] = &["grab", "get", "bring", "give", "need", "want", "fetch", "pass", "take", "put", "more", "another", "please", "拿", "要", "给", "来", "取", "递", "放", "再"];
 const STOP: &[&str] = &["stop", "wait", "hold on", "cancel", "never mind", "nevermind", "停", "等一下", "等等", "等下", "别动", "算了", "取消", "别拿", "不要了", "不用了"];
 
@@ -35,7 +40,7 @@ fn count_before(text: &str) -> usize { // "two prawns", "两只虾"
     zh.iter().find_map(|c| match c { '两' | '二' | '2' => Some(2), '三' | '3' => Some(3), '四' | '4' => Some(4), _ => None }).unwrap_or(1)
 }
 /// The Chinese name of a game item: "SushiFish" -> "鱼". Dishes keep what they are made of.
-pub fn chinese(name: &str) -> String { let n = name.to_lowercase(); if n.contains("burger") { return "汉堡".into(); } if n.contains("allsushi") || n.ends_with("_all") { return "什锦寿司".into(); } let n = n.replace("sushi_", "寿司"); let dish = n.contains("寿司"); let n = n.replace("sushi", "");
+pub fn chinese(name: &str) -> String { let n = name.to_lowercase(); if n.contains("burger") { return "汉堡".into(); } if let Some(d) = DISHES.iter().find(|d| n.contains(d.0)) { return d.1.into(); } if n.contains("allsushi") || n.ends_with("_all") { return "什锦寿司".into(); } let n = n.replace("sushi_", "寿司"); let dish = n.contains("寿司"); let n = n.replace("sushi", "");
     ITEMS.iter().find(|(k, _)| n.contains(k)).and_then(|(_, w)| w.iter().find(|w| !w.is_ascii())).map(|w| if dish { format!("{w}寿司") } else { w.to_string() }).unwrap_or_else(|| if dish { "寿司".into() } else { "那份食材".into() }) }
 /// One item name in either language -> the key used for the game's items.
 pub fn item_key(name: &str) -> Option<&'static str> { let t = name.to_lowercase(); ITEMS.iter().find(|(k, w)| t.contains(k) || has(&t, w)).map(|x| x.0) }
@@ -105,6 +110,8 @@ mod tests {
         for (s, w) in [("Grab me a cucumber.", f(&["cucumber"])), ("Can you put some rice on the table for me?", f(&["rice"])), ("I need two prawns and some seaweed.", f(&["prawn", "prawn", "seaweed"])),
             ("Cucumber!", f(&["cucumber"])), ("帮我拿一根黄瓜。", f(&["cucumber"])), ("拿点米饭放桌上。", f(&["rice"])), ("给我两只虾", f(&["prawn", "prawn"])), ("拿三个黄瓜和海苔", f(&["cucumber", "cucumber", "cucumber", "seaweed"])), ("I want 2 tomatoes", f(&["tomato", "tomato"])), ("再来一个盘子", f(&["plate"])), ("拿个肌肉给我。", f(&["chicken"])), ("拿个地图给我。", f(&["potato"])), ("Grab me a potato.", f(&["potato"]))] { assert_eq!(parse(s), w, "{s}"); }
     }
+    #[test] fn fruit_and_the_rest() { for (s, k) in [("给我葡萄", "grape"), ("拿个桃子", "peach"), ("我要橙子", "orange"), ("给我白菜", "bokchoy"), ("拿张饼皮", "tortilla"), ("给我玉米", "corn"), ("拿点巧克力", "chocolate"), ("Bring me an orange", "orange"), ("I need strawberries", "strawberr")] { assert_eq!(parse(s), f(&[k]), "{s}"); }
+        assert_eq!(parse("帮我切一下橙子"), Heard::Do(vec![Task::Chop("orange".into())])); for (a, b) in [("FruitPlatter_OrangePeachGrapes", "水果拼盘"), ("HotPot_Meat", "火锅"), ("Meat_Burrito", "卷饼"), ("Pasta_MeatOnly_New", "意面"), ("DLC10_Grapes", "葡萄"), ("PastaTomato", "番茄")] { assert_eq!(chinese(a), b, "{a}"); } }
     #[test] fn stops() { for s in ["Stop! Stop!", "停一下", "听一下。", "Wait, hold on", "算了", "别拿了", "不要了"] { assert_eq!(parse(s), Heard::Stop, "{s}"); } }
     #[test] fn corrections() {
         for (s, w) in [("不对，是鱼", Some("fish")), ("不是黄瓜，我要的是鱼。", Some("fish")), ("我要鱼不是黄瓜", Some("fish")), ("拿错了，要米饭", Some("rice")), ("算了，拿虾吧", Some("prawn")), ("换成海苔", Some("seaweed")), ("不对不对", None), ("不是这个", None),

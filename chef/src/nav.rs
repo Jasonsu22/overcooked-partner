@@ -15,6 +15,12 @@ impl Nav {
         let straight: Vec<Cell> = near.iter().filter(|n| n.0 < 0.35).map(|n| n.1).collect();
         if straight.is_empty() { near.into_iter().map(|n| n.1).collect() } else { straight }
     }
+    /// Where to stand for a station. One that slides past may stop a step beyond the last sure floor: he walks up to it from there.
+    /// The same for one that sticks out of its row, so that no floor lies right next to it.
+    pub fn reach(&self, e: &crate::game::Entity) -> Vec<Cell> {
+        let mut v = self.fronts(e.pos[0], e.pos[2]); if !e.slides && !(v.is_empty() && crate::skills::new("back")) { return v; } let c = self.cell(e.pos[0], e.pos[2]); // the floor next to it may be the other side's: ours counts too
+        let far: Vec<Cell> = (-3..=3i32).flat_map(|a| (-3..=3i32).map(move |b| (c.0 + a, c.1 + b))).filter(|k| { let p = self.point(*k); let (dx, dz) = ((p.0 - e.pos[0]).abs(), (p.1 - e.pos[2]).abs()); self.free(*k) && dx.min(dz) < 0.35 && (1.45..if e.slides { 1.95 } else { 1.65 }).contains(&dx.max(dz)) }).collect(); v.extend(far); v
+    }
     pub fn belt(&self, c: Cell) -> (f32, f32) { self.belts.iter().find(|b| (b.0, b.1) == c).map_or((0., 0.), |b| (b.2, b.3)) }
     /// Cost of one step: walking with a belt is cheap, against it expensive.
     fn step_cost(&self, belts: &std::collections::HashMap<Cell, (f32, f32)>, from: Cell, a: i32, b: i32) -> u32 {
