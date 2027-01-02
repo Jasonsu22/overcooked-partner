@@ -5,149 +5,149 @@
 <h1 align="center">Overcooked Partner</h1>
 
 <p align="center">
-  <b>Someone to cook with, even when nobody is online.</b><br>
-  An AI chef for Overcooked! 2 on the Mac who plays the second player and talks to you while he does it.
+  <b>没人在线，也有人陪你做菜。</b><br>
+  Mac 版《胡闹厨房 2》的 AI 搭档：他当二号厨师，一边做菜一边和你聊天。
 </p>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.zh-CN.md">中文</a>
+  <a href="README.en.md">English</a> · <strong>中文</strong>
 </p>
 
-**The problem:** Overcooked! 2 is made for two, and half the fun is shouting at each other. Alone, you steer two chefs in silence. This mod gives you a partner: he cooks his half, does what you ask, warns you when the rice burns, and complains when it is always him who washes up.
+**要解决的问题：**《胡闹厨房 2》是给两个人玩的，一半的乐趣在于互相喊来喊去。一个人玩，就只能默默操作两个厨师。这个模组给你一个搭档：他做他那一半，听你的指挥，米饭快糊了会喊你，每次都轮到他洗碗还会抱怨。
 
 <p align="center">
-  <img src="https://img.shields.io/badge/macOS-Apple%20silicon-555555?style=flat-square&logo=apple&logoColor=white" alt="macOS on Apple silicon">
-  <img src="https://img.shields.io/badge/game-Overcooked!%202%20on%20Steam-F16E22?style=flat-square" alt="Overcooked! 2 on Steam">
-  <img src="https://img.shields.io/badge/speaks-中文%20%7C%20English-2E9E5B?style=flat-square" alt="Speaks Chinese and English">
-  <img src="https://img.shields.io/badge/chef-Rust-555555?style=flat-square&logo=rust&logoColor=white" alt="The chef is written in Rust">
-  <img src="https://img.shields.io/badge/license-MIT-2E9E5B?style=flat-square" alt="MIT License">
+  <img src="https://img.shields.io/badge/macOS-Apple%20芯片-555555?style=flat-square&logo=apple&logoColor=white" alt="Apple 芯片的 Mac">
+  <img src="https://img.shields.io/badge/游戏-Steam%20版胡闹厨房%202-F16E22?style=flat-square" alt="Steam 版《胡闹厨房 2》">
+  <img src="https://img.shields.io/badge/语言-中文%20%7C%20English-2E9E5B?style=flat-square" alt="会说中文和英文">
+  <img src="https://img.shields.io/badge/厨师-Rust-555555?style=flat-square&logo=rust&logoColor=white" alt="厨师程序用 Rust 编写">
+  <img src="https://img.shields.io/badge/许可-MIT-2E9E5B?style=flat-square" alt="MIT 许可">
 </p>
 
-## ⚡ Quick start
+## ⚡ 快速开始
 
-1. **Install:** run the installer. It puts the mod into a *copy* of your game; your Steam game is never changed. [All ways to install ↓](#-install)
+1. **安装：**运行安装脚本。它把模组装进游戏的一份*副本*，不会改动你的 Steam 游戏。[全部安装方式 ↓](#-安装)
    ```bash
    git clone https://github.com/Jasonsu22/overcooked-partner.git && cd overcooked-partner
-   ./install.sh --check     # says what is missing, changes nothing
+   ./install.sh --check     # 只列出缺什么，不做任何改动
    ./install.sh
    ```
-2. **Connect his voice once:** double-click **Start Overcooked with AI** in `~/Games/Overcooked2-Mod`, press **AI partner** at the top right, switch him on and follow the page **Connect 小智**. [Step by step ↓](#-connect-小智-his-voice)
-3. **Play:** click a kitchen. You are chef 1, he is chef 2. Just talk.
+2. **连接声音，只需一次：**双击 `~/Games/Overcooked2-Mod` 里的 **Start Overcooked with AI**，点右上角的 **AI 搭档**，打开他，然后按 **连接小智** 那一页操作。[详细步骤 ↓](#-连接小智他的声音)
+3. **开玩：**点一个厨房。你是一号厨师，他是二号。直接说话就行。
 
-Want to know how it works, or change it? See [For developers](#-for-developers).
+想了解原理或自己修改？请看[开发者](#-开发者)。
 
-**What you get**
+**你能得到什么**
 
-- 👨‍🍳 **A partner who cooks whole orders:** fetching, chopping, cooking, serving, washing up
-- 🗣️ **Real conversation** while you play, in Chinese or English
-- 🙋 **He does what you ask** and keeps cooking meanwhile
-- 💬 **He speaks up himself:** news, jokes, requests, and questions when you go quiet
-- 🎛️ **A window inside the game** for kitchens, chat and settings
-- 🔒 **Decisions stay on your Mac;** only the voice chat goes online
+- 👨‍🍳 **能独立完成整单的搭档：**拿、切、煮、上菜、洗碗
+- 🗣️ **边玩边聊**，中文英文都行
+- 🙋 **你说什么他就做什么**，手上的活也不停
+- 💬 **他会主动开口：**报情况、讲笑话、请你帮忙，你不说话时还会来问你
+- 🎛️ **游戏里自带窗口**，选厨房、聊天、改设置
+- 🔒 **做决定全在本机完成**，只有语音聊天需要联网
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="art/hero-en-dark.svg">
-    <img src="art/hero-en-light.svg" width="760" alt="You and an AI chef cook together and talk to each other">
+    <source media="(prefers-color-scheme: dark)" srcset="art/hero-zh-dark.svg">
+    <img src="art/hero-zh-light.svg" width="760" alt="你和 AI 厨师一起做菜、一起聊天">
   </picture>
 </p>
 
-## ✨ What he does
+## ✨ 他会做什么
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>👨‍🍳 Cooks for real</h3>
-      Boils, fries, bakes, mixes batter, plates up, serves and washes. He reads the kitchen straight from the running game, so he never has to look at the screen.
+      <h3>👨‍🍳 真的会做菜</h3>
+      煮、煎、烤、和面糊、装盘、上菜、洗碗都会。他直接从运行中的游戏读取厨房的状态，不需要看屏幕。
     </td>
     <td width="50%" valign="top">
-      <h3>🙋 Follows requests</h3>
-      "Grab me a cucumber." "You wash up." "Fish orders first." Clear requests go straight to the chef without waiting for the cloud. No word makes him stop playing.
+      <h3>🙋 听你指挥</h3>
+      “给我黄瓜。”“你去洗碗。”“先做鱼的。”清楚的要求会直接交给厨师，不用等云端。没有哪句话会让他停下来不玩。
     </td>
   </tr>
   <tr>
     <td valign="top">
-      <h3>🤝 Works with you</h3>
-      He sees what you carry, leaves work you have taken on, finishes what you left half done, and puts food within your reach when you are on the other side.
+      <h3>🤝 懂得配合</h3>
+      他看得到你手里拿着什么，不抢你在做的事，会接着完成你做到一半的活。你在另一边时，他会把食材放到你够得着的地方。
     </td>
     <td valign="top">
-      <h3>💬 Talks by himself</h3>
-      He cheers when a dish goes out, asks for help, teases, and reacts when the round ends. Stay quiet for a while and he asks you something or sulks.
-    </td>
-  </tr>
-  <tr>
-    <td valign="top">
-      <h3>🔥 Handles trouble</h3>
-      Burning food, fires, falls, cars, conveyor belts, rafts, and counters that travel between two rooms.
-    </td>
-    <td valign="top">
-      <h3>🧠 Remembers</h3>
-      Your wishes, who does which job, your corrections, and the best score in each kitchen, from one round to the next.
+      <h3>💬 主动说话</h3>
+      上了菜会欢呼，会请你帮忙，会逗你，一局结束会说说感受。你好一会儿不说话，他会来问你，或者撒娇说你把他忘了。
     </td>
   </tr>
   <tr>
     <td valign="top">
-      <h3>🎭 A character you choose</h3>
-      Friendly, cheeky or flirty, or your own text. Set how often he talks, his language, and what he calls you.
+      <h3>🔥 应付突发情况</h3>
+      快糊的锅、着火、掉下去、汽车、传送带、木筏，还有在两个房间之间移动的台面。
     </td>
     <td valign="top">
-      <h3>📝 Subtitles with names</h3>
-      What you and he said appears at the bottom of the screen, everywhere in the game.
+      <h3>🧠 有记性</h3>
+      你的喜好、谁负责什么、你纠正过的事、每个厨房的最高分，下一局都还记得。
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <h3>🎭 性格你来选</h3>
+      温和、嘴贫、爱撩，或者你自己写。还能设置他多久说一次话、说什么语言、怎么叫你。
+    </td>
+    <td valign="top">
+      <h3>📝 带名字的字幕</h3>
+      你和他说的话都显示在屏幕下方，在游戏的任何画面都有。
     </td>
   </tr>
 </table>
 
 <p align="center">
-  <img src="art/window-play.jpg" width="720" alt="The window in the game with a list of kitchens"><br>
-  <sub>The window in the game, here in Chinese. The button at the top right switches to English.</sub>
+  <img src="art/window-play.jpg" width="720" alt="游戏里的窗口，列出可以选的厨房"><br>
+  <sub>游戏里的窗口。右上角的按钮可以切换到英文。</sub>
 </p>
 
-## 🚀 Install
+## 🚀 安装
 
-**You need** a Mac with Apple silicon, Overcooked! 2 on Steam, about 9 GB of free space, and a free account on [xiaozhi.me](https://xiaozhi.me) for the voice.
+**你需要：**一台 Apple 芯片的 Mac、Steam 版《胡闹厨房 2》、大约 9 GB 空闲空间。想让他说话，还需要一个免费的 [xiaozhi.me](https://xiaozhi.me) 账号。
 
-So far this has been installed on one computer only (MacBook Air M5, 24 GB, macOS 27).
+目前只在一台电脑上安装过（MacBook Air M5，24 GB，macOS 27）。
 
-### With the installer
+### 用安装脚本
 
 ```bash
 ./install.sh --check
 ./install.sh
 ```
 
-`--check` names every missing tool and how to get it. The installer then
+`--check` 会列出缺少的工具和获取方法。安装脚本会：
 
-1. copies the game and your saved progress to `~/Games/Overcooked2-Mod`,
-2. downloads the mod loader BepInEx 5.4.23.6 and checks it against a fixed checksum,
-3. builds and places the mod, the chef and the helper app,
-4. sets up the voice app py-xiaozhi in a fixed version, with our changes.
+1. 把游戏和你的存档复制到 `~/Games/Overcooked2-Mod`；
+2. 下载模组加载器 BepInEx 5.4.23.6，并用固定的校验值核对；
+3. 编译并放好模组、厨师程序和辅助应用；
+4. 装好固定版本的语音程序 py-xiaozhi，并加上我们的改动。
 
-Running it again is safe, and is also how you update after a `git pull`. `./install.sh --help` lists the options, such as `--game`, `--to` and `--no-voice`. To remove everything, delete `~/Games/Overcooked2-Mod`.
+重复运行是安全的，`git pull` 之后也用它来更新。`./install.sh --help` 会列出 `--game`、`--to`、`--no-voice` 等选项。想全部删除，删掉 `~/Games/Overcooked2-Mod` 即可。
 
-### With your AI agent
+### 让你的 AI 助手来装
 
-Give it this:
+把这段话发给它：
 
-> Install the Overcooked partner from this repository. Run `./install.sh --check` and install whatever it reports as MISSING, asking me before each download. Then run `./install.sh` and `./install.sh --check` again until it ends with exit code 0. Do not change anything in the Steam folder. Tell me when I can start the game, and leave signing in to xiaozhi.me to me.
+> 请从这个仓库安装 Overcooked partner。先运行 `./install.sh --check`，把它标为 MISSING 的东西装好，每次下载前先问我。然后运行 `./install.sh`，再运行 `./install.sh --check`，直到退出码为 0。不要改动 Steam 文件夹里的任何东西。可以开始游戏时告诉我，登录 xiaozhi.me 由我自己来。
 
-Every line the script prints starts with `ok`, `MISSING`, `STOPPED` or `...`. Exit code 0 means everything is in place.
+脚本输出的每一行都以 `ok`、`MISSING`、`STOPPED` 或 `...` 开头。退出码为 0 表示全部就绪。
 
 <details>
-<summary><b>By hand</b></summary>
+<summary><b>手动安装</b></summary>
 
-1. Make a folder, for example `~/Games/Overcooked2-Mod`, and copy `Overcooked2.app` into it. In Steam: right click on the game → Manage → Browse local files.
-2. Download `BepInEx_macos_universal_5.4.23.6.zip` from the [BepInEx releases](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) and unpack it there, so that `BepInEx/` and `run_bepinex.sh` lie next to the game.
-3. In `run_bepinex.sh` set `executable_name="Overcooked2.app"` and `archpreference="x86_64"`, then `chmod +x run_bepinex.sh`.
-4. Create a file `steam_appid.txt` with the single line `728880`.
-5. Copy the folders of this repository into the game folder under their names *when in use* ([table](#-for-developers)), and the scripts from `scripts/` and `kitchens.txt` to the top.
-6. Build the three parts:
+1. 新建一个文件夹，例如 `~/Games/Overcooked2-Mod`，把 `Overcooked2.app` 复制进去。在 Steam 里：右键点游戏 → 管理 → 浏览本地文件。
+2. 从 [BepInEx 发布页](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6)下载 `BepInEx_macos_universal_5.4.23.6.zip`，解压到这个文件夹，让 `BepInEx/` 和 `run_bepinex.sh` 与游戏放在一起。
+3. 在 `run_bepinex.sh` 里设置 `executable_name="Overcooked2.app"` 和 `archpreference="x86_64"`，然后运行 `chmod +x run_bepinex.sh`。
+4. 新建文件 `steam_appid.txt`，里面只写一行 `728880`。
+5. 把本仓库的文件夹按*使用时的名称*（见[表格](#-开发者)）复制到游戏文件夹，`scripts/` 里的脚本和 `kitchens.txt` 放在最上层。
+6. 编译三个部分：
    ```bash
    mkdir -p BepInEx/plugins
-   statelink/build.sh                                  # the mod: BepInEx/plugins/StateLink.dll
+   statelink/build.sh                                  # 模组：BepInEx/plugins/StateLink.dll
    partner-app/build.sh                                # Overcooked Partner.app
-   cd agent && cargo test && cargo build --release     # the chef
+   cd agent && cargo test && cargo build --release     # 厨师程序
    ```
-7. For the voice, inside the game folder:
+7. 需要语音的话，在游戏文件夹里：
    ```bash
    git clone https://github.com/huangjunsen0406/py-xiaozhi.git voice-app
    cd voice-app && git checkout 4dba539fb19ad5bab21180f932be6a0114a6aacd
@@ -155,254 +155,254 @@ Every line the script prints starts with `ok`, `MISSING`, `STOPPED` or `...`. Ex
    cp -R /path/to/overcooked-partner/voice-app/new-files/. .
    uv sync --no-dev --python 3.12
    ```
-8. Start the game with `./start.sh`. If the orange button **AI partner** shows at the top right, the mod is in.
+8. 用 `./start.sh` 启动游戏。右上角出现橙色的 **AI 搭档** 按钮，就说明模组装好了。
 
 </details>
 
-## 🎙 Connect 小智, his voice
+## 🎙 连接小智，他的声音
 
-小智 (XiaoZhi) is a free cloud service that hears you and speaks for him. It has no public way for a program to sign in or add a device, so you do this part on its website, once per computer. The window in the game shows the same steps.
+小智是一个免费的云端服务，负责听你说话，也替他说话。它没有公开的接口让程序替你登录或添加设备，所以这一步要在网站上完成，每台电脑一次。游戏里的窗口也会显示同样的步骤。
 
-1. Open the window with **`` ` ``** (left of the 1) or **F8** and press **Switch him on**. Allow the microphone when macOS asks.
-2. The page **Connect 小智** shows a code of six digits. Press **Copy code and open xiaozhi.me** and sign in.
-3. Press **Add Device** (添加设备) at the top right, enter the code, press **Add**. No agent yet? Use the small arrow beside it → **Create Agent** (新建智能体).
-4. Go back to the game. He connects by himself within a few seconds.
+1. 按 **`` ` ``**（数字 1 左边的键）或 **F8** 打开窗口，点 **打开他**。macOS 询问时，允许使用麦克风。
+2. **连接小智** 那一页会出现六位验证码。点 **复制验证码并打开 xiaozhi.me**，然后登录。
+3. 点右上角的 **添加设备**（Add Device），输入验证码，确认添加。还没有智能体？点旁边的小箭头 → **新建智能体**（Create Agent）。
+4. 回到游戏，几秒内会自动连接。
 
-### Choose or change his character (the system prompt)
+### 选择或修改他的性格（系统提示词）
 
-1. On the page **Connect 小智** choose *Friendly*, *Cheeky* or *Flirty*. The text is shown below it.
-2. To change it, press **Edit in TextEdit** and save. Your version is kept as *My own*.
-3. Press **Copy and open xiaozhi.me**. There: your agent → **Configure** (配置) → **Role** (角色). Switch on **Customize** (自定义) beside **Role Introduction** (角色介绍), replace the text, press **Save** (保存).
-4. **Voice Role** (角色音色) on the same page sets his language and voice. Then switch him off and on in the game.
+1. 在 **连接小智** 那一页选 *温和*、*嘴贫* 或 *爱撩*，下面会显示全文。
+2. 想修改，就点 **用文本编辑打开**，改完保存。你的版本会保存为 *我自己写的*。
+3. 点 **复制并打开 xiaozhi.me**。在网页上：你的智能体 → **配置**（Configure）→ **角色**（Role）。打开 **角色介绍**（Role Introduction）旁边的 **自定义**（Customize），换成新的文字，点 **保存**（Save）。
+4. 同一页的 **角色音色**（Voice Role）可以换他的语言和声音。改完后，在游戏里把他关闭再打开。
 
-## 🎮 Play and talk
+## 🎮 玩和聊
 
-| Page of the window | What it is for |
+| 窗口的页面 | 用来做什么 |
 | --- | --- |
-| **Play** | Choose a kitchen. *Good for the two of you* lists the ones he plays well. |
-| **Talk** | The conversation. Type instead of speaking, switch the microphone, interrupt him. |
-| **Settings** | His main job, what you do yourself, his character, how often he talks, subtitles. |
-| **Connect 小智** | The code for the first time, and his character text. |
-| **Model** | The small local model that helps him decide. |
+| **开玩** | 选厨房。*适合你们俩* 里是他拿手的。 |
+| **聊天** | 对话记录。可以打字、开关麦克风、打断他。 |
+| **设置** | 他主要负责什么、你自己做什么、性格、多久说一次话、字幕。 |
+| **连接小智** | 第一次使用的验证码，和他的性格文字。 |
+| **模型** | 帮他做决定的本机小模型。 |
 
 <p align="center">
-  <img src="art/window-settings.jpg" width="640" alt="The settings page of the window">
+  <img src="art/window-settings.jpg" width="640" alt="窗口的设置页">
 </p>
 
-| You want | Say, for example |
+| 你想要 | 可以这样说 |
 | --- | --- |
-| Food or a plate | 给我黄瓜 · 来两只虾 · grab some rice |
-| Something chopped | 切一下黄瓜 |
-| A job right now | 洗个碗 · 上菜吧 |
-| A standing job | 你负责洗碗 |
-| Certain orders first | 先做鱼的 |
-| To do something yourself | 我喜欢自己上菜 · 洗碗我来 |
-| To correct him | 不对，我要的是鱼 |
-| Him to remember something | 记住，我最爱吃虾 |
-| Another round | 再来一局 |
+| 食材或盘子 | 给我黄瓜 · 来两只虾 · grab some rice |
+| 切好的食材 | 切一下黄瓜 |
+| 他马上做某件事 | 洗个碗 · 上菜吧 |
+| 他一直负责某件事 | 你负责洗碗 |
+| 先做某种订单 | 先做鱼的 |
+| 自己来做 | 我喜欢自己上菜 · 洗碗我来 |
+| 纠正他 | 不对，我要的是鱼 |
+| 让他记住 | 记住，我最爱吃虾 |
+| 再玩一局 | 再来一局 |
 
-He knows 36 foods and things by name, in both languages.
+他认得 36 种食材和物品的名字，中文英文都可以。
 
-### How well he plays
+### 他玩得怎么样
 
-These are the best results of **two computer chefs** in a full game. With you as chef 1 the score will differ.
+下面是**两个电脑厨师**打完整局的最好成绩。换成你当一号厨师，分数会不一样。
 
-| Kitchen | Best score | Stars |
+| 厨房 | 最高分 | 星级 |
 | --- | --- | --- |
-| Burritos (Mine 2-5) | 1037 | ⭐⭐⭐⭐ |
-| Seafood pasta (Balloon 2-3) | 642 | ⭐⭐⭐ |
-| Pasta in two rooms (Balloon 2-2) | 536 | ⭐⭐⭐ |
-| Rapids 2-1 | 496 | ⭐⭐⭐ |
-| Road with cars (Sushi 4-1) | 456 | ⭐⭐ |
+| 卷饼（矿洞 2-5） | 1037 | ⭐⭐⭐⭐ |
+| 海鲜意面（热气球 2-3） | 642 | ⭐⭐⭐ |
+| 两个房间的意面（热气球 2-2） | 536 | ⭐⭐⭐ |
+| 激流 2-1 | 496 | ⭐⭐⭐ |
+| 有汽车的马路（寿司 4-1） | 456 | ⭐⭐ |
 
-Eleven kitchens are marked as good for the two of you. In 20 of the 56 kitchens we tested he scored nothing in his latest round, mostly Wizard, Space, Summer and Moon Festival; the window marks the hard ones.
+有 11 个厨房标为适合你们俩。我们测试过的 56 个厨房里，有 20 个他最近一局没有得分，主要是魔法、太空、夏日和中秋的厨房。窗口里会标出难的厨房。
 
 <details>
-<summary><b>FAQ</b></summary>
+<summary><b>常见问题</b></summary>
 
-**Does it change my Steam game?** No. The mod lives in a copy, with its own copy of your saved progress.
+**会改动我的 Steam 游戏吗？**不会。模组装在副本里，存档也是单独的一份。
 
-**What does it cost?** The mod is free and open source under the MIT license. You need your own Overcooked! 2. A xiaozhi.me account is free at the time of writing.
+**要花钱吗？**模组免费，以 MIT 许可开源。你需要自己拥有《胡闹厨房 2》。xiaozhi.me 的账号目前是免费的。
 
-**Can I play without the voice?** Yes. Switch the voice off in Settings, or install with `--no-voice`. He then cooks in silence.
+**不要语音也能玩吗？**可以。在设置里关掉语音，或者安装时加 `--no-voice`，他就安静地做菜。
 
-**Can I play online with friends?** This mod is made for a round on one Mac. Playing online with it has not been tested.
+**能和朋友联机吗？**这个模组是给一台 Mac 上的单局设计的，没有测试过联机。
 
-**He answers his own voice, or the game's music.** Allow *Overcooked Partner* under System Settings → Privacy & Security → Screen & System Audio Recording. He then knows what comes from the speakers and ignores it. Nothing is recorded.
+**他把自己的声音或游戏音乐当成我在说话。**在“系统设置 → 隐私与安全性 → 录屏与系统录音”里允许 *Overcooked Partner*。这样他就知道哪些声音是扬声器放出来的，会忽略它们。不会录下任何内容。
 
-**He does not hear me well.** Speak up a little or turn the game down, above all when he is talking himself. With headphones there is no echo at all.
+**他听不清我说话。**声音大一点，或者把游戏调小一点，尤其是他自己正在说话的时候。戴耳机就完全没有回声。
 
-**He talks too much, or too little.** Settings → *Talks by himself*. It works at once.
+**他话太多，或者太少。**设置 → *主动说话*，马上生效。
 
-**The game stays on its title page.** Sign in to Steam, then start again.
+**游戏停在标题画面。**先登录 Steam，再重新启动。
 
-**The game asks about the edges of the screen.** Press Space. It asks only the first time.
+**游戏问屏幕边缘的设置。**按空格键，只会问第一次。
 
-**There is no orange button.** Look at `BepInEx/LogOutput.log`. Without that file BepInEx did not start: check step 3 of the manual install.
+**没有橙色按钮。**看看 `BepInEx/LogOutput.log`。没有这个文件，说明 BepInEx 没有启动，请检查手动安装的第 3 步。
 
-**The kitchen opens, but he stands still.** Switch him on in the window. Details are in `partner.log`.
+**厨房打开了，但他站着不动。**在窗口里打开他。详情见 `partner.log`。
 
-**He cooks, but does not talk.** Allow the microphone for *Overcooked Partner* in System Settings → Privacy & Security → Microphone.
+**他会做菜，但不说话。**在 系统设置 → 隐私与安全性 → 麦克风 里允许 *Overcooked Partner*。
 
-**"Your game does not offer this kitchen."** It belongs to an add-on you do not own.
+**“你的游戏里没有这个厨房”。**它属于你没有购买的扩展包。
 
 </details>
 
-## 🔧 For developers
+## 🔧 开发者
 
 ```
-the game ──(mod, about 30 times a second)──> chef: rules ──> local model ──> hands ──> the game
-                                                 ^  |
-                                your words,      |  |   what he is doing,
-                                tool calls       |  v   what just happened
-                      you <──(voice)──> 小智 (online)
+游戏 ──(模组，每秒约 30 次)──> 厨师：规则 ──> 本机模型 ──> 双手 ──> 游戏
+                                  ^  |
+                        你的话、  |  |   他在做什么、
+                        工具调用  |  v   刚发生了什么
+              你 <──(语音)──> 小智（云端）
 ```
 
-| Part | Its job | How fast |
+| 部分 | 负责什么 | 速度 |
 | --- | --- | --- |
-| **Rules** | List every move that makes sense now and give each a value. Emergencies come first. | instant |
-| **Local model** | Picks among moves the rules rate about the same, while the current move is still running. No answer within 0.45 s: the rules decide. | about 0.25 to 0.4 s |
-| **Skills** | Walk there, face the station, wait until the game highlights it, press. | 30 checks a second |
-| **小智** | Turns your sentences into requests, and his news into speech. Never steers the chef's hands. | about a second or more |
+| **规则** | 列出现在所有合理的动作并打分，紧急情况优先。 | 即时 |
+| **本机模型** | 在分数相近的动作里选一个，趁当前动作还没做完就先想好。0.45 秒内没有回答，就由规则决定。 | 约 0.25 到 0.4 秒 |
+| **技能** | 走过去、面向台面、等游戏高亮后再按键。 | 每秒检查 30 次 |
+| **小智** | 把你的话变成要求，把他的消息变成语音，从不直接操作厨师。 | 约一秒或更久 |
 
 <details>
-<summary><b>What is in this repository</b></summary>
+<summary><b>仓库里有什么</b></summary>
 
-| Folder | What it is | Name when in use |
+| 文件夹 | 内容 | 使用时的名称 |
 | --- | --- | --- |
-| `install.sh` | Puts everything into a copy of the game | – |
-| `game-mod/` | The mod in C#: `StateLink.cs` (state and input), `PartnerUI.cs` (the window), build script | `statelink/` |
-| `chef/` | The chef in Rust, and `pick.py`, which runs Qwen | `agent/` |
-| `partner-app/` | The helper app: starts chef and voice, asks for the microphone | `partner-app/` |
-| `voice-app/` | Our changes to py-xiaozhi: `changes.patch`, `new-files/`, tests | `voice-app/`, with py-xiaozhi |
-| `characters/` | Ready characters for 小智, in Chinese and English | `characters/` |
-| `kitchens.txt` | The kitchens with plain names, and how well he does in them | at the top |
-| `dashboard/` | A live page of what goes between the parts | `dash/` |
-| `scripts/` | Start and test scripts | at the top |
-| `test-tools/` | Starting rounds, recording, reports | `test-tools/` |
-| `voice/` | An earlier voice that runs fully on the Mac | `voice/` |
-| `art/`, `video/` | Pictures for this page, and the explanation video | – |
-| `NOTES.md` | Working notes: findings, measurements, what is still open | `README.md` |
+| `install.sh` | 把所有东西装进游戏副本 | – |
+| `game-mod/` | C# 模组：`StateLink.cs`（状态和输入）、`PartnerUI.cs`（窗口）、编译脚本 | `statelink/` |
+| `chef/` | Rust 厨师程序，以及运行 Qwen 的 `pick.py` | `agent/` |
+| `partner-app/` | 辅助应用：启动厨师和语音，申请麦克风权限 | `partner-app/` |
+| `voice-app/` | 对 py-xiaozhi 的改动：`changes.patch`、`new-files/`、测试 | `voice-app/`，和 py-xiaozhi 一起 |
+| `characters/` | 写好的小智性格，中文和英文 | `characters/` |
+| `kitchens.txt` | 厨房的名称，以及他玩得怎么样 | 最上层 |
+| `dashboard/` | 实时页面，显示各部分之间传递的内容 | `dash/` |
+| `scripts/` | 启动和测试脚本 | 最上层 |
+| `test-tools/` | 开局、录制、报告 | `test-tools/` |
+| `voice/` | 早期的纯本机语音 | `voice/` |
+| `art/`、`video/` | 本页的图片，以及讲解视频 | – |
+| `NOTES.md` | 工作笔记（英文）：发现、测量、未完成的事 | `README.md` |
 
-The chef, file by file:
+厨师程序的每个文件：
 
-| File | Job |
+| 文件 | 作用 |
 | --- | --- |
-| `brain.rs` | The rules: which moves make sense now, and what each is worth |
-| `play.rs` | The loop: choose, act, look again; also your requests |
-| `skills.rs` | Walking, picking up, putting down, chopping, throwing, putting out fires |
-| `nav.rs` | Shortest way on the floor map |
-| `game.rs` | Connection to the mod; travelling counters and moving hatches |
-| `plan.rs` | One plan for both players, and whether your half is done |
-| `crew.rs` | What he asks of you, and what there is to talk about |
-| `words.rs` | Sentences to tasks, Chinese and English |
-| `remote.rs` | Commands from the voice app; the list of easy kitchens |
-| `memory.rs` | What he remembers between rounds |
-| `llm.rs` | Asking the local model, and doing without it |
-| `trace.rs` | The log behind the dashboard |
+| `brain.rs` | 规则：现在哪些动作合理，各值多少分 |
+| `play.rs` | 循环：选择、行动、再看一眼；也处理你的要求 |
+| `skills.rs` | 走路、拿、放、切、扔、灭火 |
+| `nav.rs` | 在地面地图上找最短的路 |
+| `game.rs` | 和模组的连接；移动的台面和上菜口 |
+| `plan.rs` | 两个人的共同计划，以及你那一半做完没有 |
+| `crew.rs` | 他请你做什么，有什么可聊 |
+| `words.rs` | 把中英文句子变成任务 |
+| `remote.rs` | 来自语音程序的命令；简单厨房的列表 |
+| `memory.rs` | 两局之间记住的东西 |
+| `llm.rs` | 询问本机模型，没有模型时也能工作 |
+| `trace.rs` | 实时页面背后的日志 |
 
-Not in the repository: the game, BepInEx, Python environments, models, recordings, voice samples, his memory and any account settings.
-
-</details>
-
-<details>
-<summary><b>Local models</b></summary>
-
-The page **Model** offers
-
-- **Rules only:** no model, no extra memory.
-- **Ollama:** install [Ollama](https://ollama.com/download) and open it once. Your models show up by themselves, and small ones can be downloaded with a button. This was tested with a stand-in, not yet with a real Ollama.
-- **Qwen 3.5 4B, built in:** listed only if `voice/.venv` with `mlx-lm` and the model `mlx-community/Qwen3.5-4B-MLX-4bit` are there. It uses about 3 GB of memory.
-
-He has less than half a second per decision, so small models suit best. In our tests Qwen chose a different move than the rules in about 18 % of the moves.
+仓库里没有：游戏本身、BepInEx、Python 环境、模型、录像、声音样本、他的记忆和任何账号设置。
 
 </details>
 
 <details>
-<summary><b>Build and test</b></summary>
+<summary><b>本机模型</b></summary>
 
-You need Apple's command line tools (`xcode-select --install`), [Rust](https://rustup.rs), the [.NET SDK](https://dotnet.microsoft.com/download) and [uv](https://docs.astral.sh/uv/). The commands run in the game folder.
+**模型** 那一页可以选：
+
+- **只用规则：**不需要模型，不占额外内存。
+- **Ollama：**安装 [Ollama](https://ollama.com/download) 并打开一次，你的模型会自动列出来，小模型可以一键下载。这部分只用替身测试过，还没有用真正的 Ollama 测试。
+- **内置 Qwen 3.5 4B：**只有 `voice/.venv`（含 `mlx-lm`）和模型 `mlx-community/Qwen3.5-4B-MLX-4bit` 都在时才会列出，约占 3 GB 内存。
+
+每次决定不到半秒，所以小模型最合适。在我们的测试里，Qwen 约有 18% 的动作和规则选得不一样。
+
+</details>
+
+<details>
+<summary><b>编译和测试</b></summary>
+
+你需要苹果的命令行工具（`xcode-select --install`）、[Rust](https://rustup.rs)、[.NET SDK](https://dotnet.microsoft.com/download) 和 [uv](https://docs.astral.sh/uv/)。以下命令在游戏文件夹里运行。
 
 ```bash
-cd agent && cargo test                   # 123 tests, no game needed
-cd agent && cargo build --release        # only while no round is running
-statelink/build.sh                       # the mod; restart the game afterwards
-partner-app/build.sh                     # the helper app
+cd agent && cargo test                   # 123 项测试，不需要游戏
+cd agent && cargo build --release        # 只在没有比赛时运行
+statelink/build.sh                       # 模组，之后要重启游戏
+partner-app/build.sh                     # 辅助应用
 ```
 
-The voice cases need no microphone. From the py-xiaozhi folder, with `CASES` as the path to `voice-app/tests/answer_guard_cases.py`:
+语音测试不需要麦克风。在 py-xiaozhi 文件夹里运行，`CASES` 是 `voice-app/tests/answer_guard_cases.py` 的路径：
 
 ```bash
-.venv/bin/python $CASES old              # answers
-.venv/bin/python $CASES new              # when he starts talking by himself
+.venv/bin/python $CASES old              # 回答
+.venv/bin/python $CASES new              # 他什么时候主动开口
 ```
 
-| Script | What it does |
+| 脚本 | 作用 |
 | --- | --- |
-| `together.sh [KITCHEN]` | Plays from the terminal instead of the window |
-| `duo.sh SECONDS KITCHEN` | Two computer chefs play one round |
-| `survey.sh SECONDS KITCHEN...` | Several kitchens in turn, one result line each |
-| `versus.sh ROUNDS SECONDS "PARTS" KITCHEN...` | Old and new behaviour take turns |
-| `ab.sh ROUNDS KITCHEN:SECONDS...` | Rules alone, model between similar moves, model leading |
-| `test-tools/kitchens.py` | Every kitchen with its best scores and star limits |
+| `together.sh [厨房]` | 不用窗口，从终端开玩 |
+| `duo.sh 秒数 厨房` | 两个电脑厨师打一局 |
+| `survey.sh 秒数 厨房...` | 依次玩多个厨房，每个一行结果 |
+| `versus.sh 局数 秒数 "部分" 厨房...` | 新旧做法轮流对比 |
+| `ab.sh 局数 厨房:秒数...` | 只用规则、模型选相近动作、模型主导，三种对比 |
+| `test-tools/kitchens.py` | 每个厨房的最好成绩和星级标准 |
 
-The last four write to or read from `/Volumes/Portable-SSD/Overcooked2-Agent/recordings`; change that path if you have no such disk. `CHEF_OLD=part,part` turns single newer behaviours off, to compare them; the names stand in the source as `new("...")`.
+最后四个会读写 `/Volumes/Portable-SSD/Overcooked2-Agent/recordings`，没有这块硬盘就改一下路径。`CHEF_OLD=部分,部分` 可以单独关掉某些新做法来对比，名称就是源码里的 `new("...")`。
 
 </details>
 
 <details>
-<summary><b>Interfaces</b></summary>
+<summary><b>接口</b></summary>
 
-Everything listens on this Mac only (127.0.0.1), one line per message.
+全部只在本机监听（127.0.0.1），每条消息一行。
 
-| Port | Who | What |
+| 端口 | 谁 | 内容 |
 | --- | --- | --- |
-| 48920 | the mod | Sends the kitchen as JSON, takes input |
-| 48921 | the chef | One JSON command per line, one JSON answer |
-| 48922 | the voice | Its state, the code and the conversation; takes `mic`, `say`, `hush`, `quit` |
-| 48930 | the dashboard | A web page; started by `together.sh` |
+| 48920 | 模组 | 以 JSON 发送厨房状态，接收操作 |
+| 48921 | 厨师 | 每行一个 JSON 命令，一个 JSON 回答 |
+| 48922 | 语音 | 状态、验证码和对话；接受 `mic`、`say`、`hush`、`quit` |
+| 48930 | 实时页面 | 网页，由 `together.sh` 启动 |
 
 ```
-Two 0.000 -1.000 1 0 0                          to 48920: chef, stick x, stick y, pick up, use, dash
-level s_sushi_1_2                               to 48920: open a kitchen
-{"cmd": "fetch", "item": "黄瓜", "count": 1}     to 48921
+Two 0.000 -1.000 1 0 0                          发给 48920：厨师、摇杆 x、摇杆 y、拿、用、冲刺
+level s_sushi_1_2                               发给 48920：打开一个厨房
+{"cmd": "fetch", "item": "黄瓜", "count": 1}     发给 48921
 ```
 
 </details>
 
 <details>
-<summary><b>Where things are stored</b></summary>
+<summary><b>数据存在哪里</b></summary>
 
-| What | Where in the game folder |
+| 内容 | 在游戏文件夹里的位置 |
 | --- | --- |
-| Settings from the window | `partner.json` |
-| What he remembers | `memory.json` |
-| Your own character text | `characters/mine.md` |
-| Saved progress of this copy | `saves/` |
-| Connection to 小智 | `voice-data/`, or `~/Games/py-xiaozhi-data` if you set up py-xiaozhi yourself |
-| Logs | `partner.log`, `BepInEx/LogOutput.log` |
+| 窗口里的设置 | `partner.json` |
+| 他记住的东西 | `memory.json` |
+| 你自己写的性格 | `characters/mine.md` |
+| 这份副本的存档 | `saves/` |
+| 和小智的连接 | `voice-data/`；如果你自己装了 py-xiaozhi，则在 `~/Games/py-xiaozhi-data` |
+| 日志 | `partner.log`、`BepInEx/LogOutput.log` |
 
 </details>
 
-## 🙏 Acknowledgements
+## 🙏 致谢
 
-| Project | What we use it for |
+| 项目 | 用来做什么 |
 | --- | --- |
-| [py-xiaozhi](https://github.com/huangjunsen0406/py-xiaozhi) (MIT) | The voice app. Our changes are in `voice-app/`. |
-| [XiaoZhi](https://github.com/78/xiaozhi-esp32) (MIT) | The open voice protocol, and the service at xiaozhi.me |
-| [BepInEx](https://github.com/BepInEx/BepInEx) (LGPL-2.1) | Loads the mod into the game |
-| [MLX](https://github.com/ml-explore/mlx) (MIT) | Runs Qwen on Apple silicon |
-| [Qwen](https://github.com/QwenLM) | The built-in decision model |
+| [py-xiaozhi](https://github.com/huangjunsen0406/py-xiaozhi)（MIT） | 语音程序，我们的改动在 `voice-app/` |
+| [小智](https://github.com/78/xiaozhi-esp32)（MIT） | 公开的语音协议，以及 xiaozhi.me 的服务 |
+| [BepInEx](https://github.com/BepInEx/BepInEx)（LGPL-2.1） | 把模组加载进游戏 |
+| [MLX](https://github.com/ml-explore/mlx)（MIT） | 在 Apple 芯片上运行 Qwen |
+| [Qwen](https://github.com/QwenLM) | 内置的决策模型 |
 
-Overcooked! 2 is by Ghost Town Games and Team17. This is a fan project; none of the game's files are in this repository.
+《胡闹厨房 2》由 Ghost Town Games 和 Team17 制作。这是一个玩家自制项目，仓库里没有任何游戏文件。
 
-## 🔒 Privacy
+## 🔒 隐私
 
-While the voice is on, your speech and short reports about the round go to xiaozhi.me. The state of the game, every decision, the local model and his memory stay on your Mac. When the mod sets up the voice app, it switches off its control over other apps, its camera, its screenshots and its global hotkeys.
+打开语音时，你说的话和简短的战况会发送到 xiaozhi.me。游戏状态、所有决定、本机模型和他的记忆都留在你的 Mac 上。模组安装语音程序时，会关掉它控制其他应用、使用摄像头、截图和全局快捷键的功能。
 
-## 📄 License
+## 📄 许可
 
-[MIT](LICENSE). Copyright 2026 Jason Su.
+[MIT](LICENSE)。Copyright 2026 Jason Su。
 
-- The changes in `voice-app/` build on py-xiaozhi, which is under its own [MIT license](voice-app/LICENSE-py-xiaozhi).
-- The screenshots show Overcooked! 2. The game and its pictures belong to their makers and are not covered by this license.
+- `voice-app/` 里的改动基于 py-xiaozhi，它有自己的 [MIT 许可](voice-app/LICENSE-py-xiaozhi)。
+- 截图中是《胡闹厨房 2》的画面。游戏和它的图像归制作方所有，不在本许可范围内。
