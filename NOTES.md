@@ -81,7 +81,7 @@ Rust makes every move; XiaoZhi (cloud, xiaozhi.me) listens, talks, and sets jobs
 - `memory.json` (this Mac only): standing jobs, notes, corrections, and per kitchen: rounds, best score, burnt, fires, `care` 0-3 (rises after a round with burnt food; he returns to the stove earlier). Delete the file to forget everything.
 - Live tests with typed sentences: `test-tools/xiaozhi_says.py`. XiaoZhi's server refuses long typed text ("Detect is only for wake words"), so he cannot be fed kitchen descriptions.
 - Decision test, 5 easy situations x 3 orders: local Qwen3.5-4B 15/15, median 253 ms (`test-tools/local_decides.py`). Not connected to the chef.
-- Console: this Mac is the second agent, device `py-xiaozhi`. The first agent is `amo-pillow`.
+- Console: this Mac is the second agent, device `py-xiaozhi`. The first agent belongs to another project: leave it alone.
 - Two sessions share this game: `duo.sh` stops every process called chef-agent. Check `pgrep -fl chef-agent` first.
 
 ### Raft kitchen, 29 Dec: new sailing rules tried and taken out
